@@ -1,4 +1,4 @@
-print('1')
+print('2')
 
 local cloneref = cloneref or function(o) return o end
 
@@ -42,8 +42,13 @@ local KEY_COLORS = {
     [2] = rgb(0, 0, 255),
 }
 
-local HITBOX_HEAD = { "Bip001 Head", "Bip001 HeadNub", "Head", "PLAYER_Head" }
-local HITBOX_BODY = { "Bip001 Spine1", "Bip001 Spine", "Bip001 Pelvis", "Bip001", "HumanoidRootPart", "UpperTorso", "Torso" }
+local HITBOX_HEAD = { "Bip001 Head" }
+local HITBOX_BODY = { "Bip001 Spine1", "Bip001 L Thigh", "Bip001 L Calf", "Bip001 R Thigh", "Bip001 R Calf" }
+local HITBOX_BONES = {
+    { "Bip001 Head", "Bip001 Spine1" },
+    { "Bip001 Spine1", "Bip001 L Thigh" }, { "Bip001 L Thigh", "Bip001 L Calf" },
+    { "Bip001 Spine1", "Bip001 R Thigh" }, { "Bip001 R Thigh", "Bip001 R Calf" },
+}
 
 local ARMOR_DEFAULT = { rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170) }
 
@@ -1972,33 +1977,32 @@ local function bindCharacter(rec, character, humanoid, isVM)
             end
         end
     elseif game.PlaceId == 107950040366711 then
+        local found = {}
         for i = 1, #HITBOX_HEAD do
             local p = character:FindFirstChild(HITBOX_HEAD[i], true)
             if p and p:IsA("BasePart") then
-                hbHead = p
+                found[HITBOX_HEAD[i]] = p
+                hbHead = hbHead or p
                 rec.parts[#rec.parts + 1] = p
-                break
             end
         end
-        local chain = {}
         for i = 1, #HITBOX_BODY do
             local p = character:FindFirstChild(HITBOX_BODY[i], true)
             if p and p:IsA("BasePart") then
+                found[HITBOX_BODY[i]] = p
                 rec.parts[#rec.parts + 1] = p
-                if HITBOX_BODY[i] ~= "HumanoidRootPart" then chain[#chain + 1] = p end
             end
         end
         if #rec.parts == 0 then
             collectAnyParts(character, rec.parts)
         end
-        rec.root = character:FindFirstChild("HumanoidRootPart", true)
-            or chain[1]
+        rec.root = found["Bip001 Spine1"]
             or hbHead
             or character.PrimaryPart
             or character:FindFirstChildWhichIsA("BasePart", true)
-        if hbHead and chain[1] then pl[#pl + 1] = { hbHead, chain[1] } end
-        for i = 1, mmin(#chain, 3) - 1 do
-            pl[#pl + 1] = { chain[i], chain[i + 1] }
+        for i = 1, #HITBOX_BONES do
+            local pa, pb = found[HITBOX_BONES[i][1]], found[HITBOX_BONES[i][2]]
+            if pa and pb then pl[#pl + 1] = { pa, pb } end
         end
     else
         rec.isR15 = character:FindFirstChild("UpperTorso") ~= nil
@@ -2657,6 +2661,11 @@ local function processEntity(entity, isPlayer, options, ownerKey)
     local character
     if isPlayer then
         character = entity.Character
+        if game.PlaceId == 107950040366711 then
+            local remote = workspace:FindFirstChild("RemotePlayers")
+            local model = remote and (remote:FindFirstChild(entity.DisplayName) or remote:FindFirstChild(entity.Name))
+            if model then character = model end
+        end
     else
         character = entity
     end

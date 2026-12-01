@@ -1,5 +1,3 @@
-print('1')
-
 local cloneref = cloneref or function(o) return o end
 
 local Players = cloneref(game:GetService("Players"))
@@ -96,8 +94,8 @@ local function entitySettings(p)
         FlagColor1 = rgb(255, 255, 255), FlagColor2 = rgb(200, 200, 200), FlagsPos = "Right",
         HealthBar = false, HealthText = false, HealthBarPos = "Left",
         HealthHigh = p.health[1], HealthMid = p.health[2], HealthLow = p.health[3],
-        ArmorBar = false, ArmorBarPos = "Bottom",
-        ArmorHigh = rgb(0, 255, 0), ArmorMid = rgb(255, 255, 0), ArmorLow = rgb(255, 0, 0),
+        ArmorBar = false, ArmorBarPos = "Left",
+        ArmorHigh = p.health[1], ArmorMid = p.health[2], ArmorLow = p.health[3],
         HeadDot = false, HeadDotColor = rgb(255, 255, 255), HeadDotSize = 20, HeadDotOutlineThickness = 1,
         Skeleton = false, SkeletonThickness = 1, SkeletonMaxDistance = 400, SkeletonColor = p.main, SkeletonColor2 = p.skel2,
         Tracers = false, TracerThickness = 1, TracerOrigin = "Bottom", TracerColor = p.main,
@@ -591,7 +589,7 @@ function espModule.Layout(cfg, x, y, w, h, o)
     end
     if o.armor then
         n += 1
-        setItem(n, "armor", "bar", pickSide(cfg.ArmorBarPos, "Bottom"), cfg.ArmorBarSlot or 2, 2)
+        setItem(n, "armor", "bar", pickSide(cfg.ArmorBarPos, "Left"), cfg.ArmorBarSlot or 2, 2)
     end
     if cfg.Names then
         n += 1
@@ -2515,7 +2513,7 @@ local function render(rec, cfg, dist)
     if lay.armor then
         local r = lay.armor
         local armRatio = clamp(d.armor / 100, 0, 1)
-        renderer:Bar("armor", r.x, r.y, r.w, r.h, armRatio, r.vertical, cfg.ArmorHigh, cfg.ArmorMid, cfg.ArmorLow, tr)
+        renderer:Bar("armor", r.x, r.y, r.w, r.h, armRatio, r.vertical, cfg.HealthHigh, cfg.HealthMid, cfg.HealthLow, tr)
     end
 
     if lay.name and d.name then

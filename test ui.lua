@@ -5051,6 +5051,13 @@ local function addESPSection(sec, tbl, prefix)
     distPop:dropdown({name = "Distance Position", items = {"Top", "Bottom", "Left", "Right", "Name"}, default = tbl.DistancePos, flag = prefix.."_distance_pos", callback = function(v) tbl.DistancePos = v end})
     distPop:slider({name = "Distance Slot", min = 1, max = 10, default = tbl.DistanceSlot or 4, interval = 1, flag = prefix.."_distance_slot", callback = function(v) tbl.DistanceSlot = v end})
 
+    local flags=sec:toggle({name="Flags",default=tbl.Flags,flag=prefix.."_flags",callback=function(v)tbl.Flags=v end})
+    flags:colorpicker({flag=prefix.."_flag_color1",color=tbl.FlagColor1 or Color3.fromRGB(255,255,255),callback=function(c)tbl.FlagColor1=c end})
+    flags:colorpicker({flag=prefix.."_flag_color2",color=tbl.FlagColor2 or Color3.fromRGB(200,200,200),callback=function(c)tbl.FlagColor2=c end})
+    local flagsPop=flags:gear({title="Flag Options"})
+    flagsPop:dropdown({name="Selected Flags",items={"Walking","Jumping","Swimming","Dih","Scoped","Inspecting"},default=tbl.SelectedFlags or {"Walking","Jumping","Swimming","Dih"},multi=true,flag=prefix.."_selected_flags",callback=function(v)tbl.SelectedFlags=v end})
+    flagsPop:dropdown({name="Flags Position",items={"Top","Bottom","Left","Right"},default=tbl.FlagsPos or "Right",flag=prefix.."_flags_pos",callback=function(v)tbl.FlagsPos=v end})
+        
     local tool = sec:toggle({name = "Tool", default = tbl.Tool, flag = prefix.."_tool", callback = function(v) tbl.Tool = v end})
     tool:colorpicker({flag = prefix.."_tool_color", color = tbl.ToolColor, callback = function(c) tbl.ToolColor = c end})
     tool:colorpicker({flag = prefix.."_tool_color2", color = tbl.ToolColor2, callback = function(c) tbl.ToolColor2 = c end})

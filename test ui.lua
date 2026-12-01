@@ -1,4 +1,4 @@
-print('3')
+print('2')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -5050,7 +5050,7 @@ local function addESPSection(sec, tbl, prefix)
     local distPop = dist:gear({title = "Distance Options"})
     distPop:dropdown({name = "Distance Position", items = {"Top", "Bottom", "Left", "Right", "Name"}, default = tbl.DistancePos, flag = prefix.."_distance_pos", callback = function(v) tbl.DistancePos = v end})
     distPop:slider({name = "Distance Slot", min = 1, max = 10, default = tbl.DistanceSlot or 4, interval = 1, flag = prefix.."_distance_slot", callback = function(v) tbl.DistanceSlot = v end})
-
+	
 	local SupportedFlags=game.PlaceId==13197060622 and{"Scoped","Reloading","Plantinggg","Defusing"}or{"Walking","Jumping","Swimming","Dih"}
 	local flags=sec:toggle({name="Flags",default=tbl.Flags,flag=prefix.."_flags",callback=function(v)tbl.Flags=v end})
 	flags:colorpicker({flag=prefix.."_flag_color1",color=tbl.FlagColor1 or Color3.fromRGB(255,255,255),callback=function(c)tbl.FlagColor1=c end})
@@ -5058,8 +5058,8 @@ local function addESPSection(sec, tbl, prefix)
 	local flagsPop=flags:gear({title="Flag Options"})
 	flagsPop:dropdown({name="Selected Flags",items=SupportedFlags,default=tbl.SelectedFlags or SupportedFlags,multi=true,flag=prefix.."_selected_flags",callback=function(v)tbl.SelectedFlags=v end})
 	flagsPop:dropdown({name="Flags Position",items={"Top","Bottom","Left","Right"},default=tbl.FlagsPos or "Right",flag=prefix.."_flags_pos",callback=function(v)tbl.FlagsPos=v end})
-		
-    local tool = sec:toggle({name = "Tool", default = tbl.Tool, flag = prefix.."_tool", callback = function(v) tbl.Tool = v end})
+    
+	local tool = sec:toggle({name = "Tool", default = tbl.Tool, flag = prefix.."_tool", callback = function(v) tbl.Tool = v end})
     tool:colorpicker({flag = prefix.."_tool_color", color = tbl.ToolColor, callback = function(c) tbl.ToolColor = c end})
     tool:colorpicker({flag = prefix.."_tool_color2", color = tbl.ToolColor2, callback = function(c) tbl.ToolColor2 = c end})
     local toolPop = tool:gear({title = "Tool Options"})
@@ -5171,6 +5171,7 @@ Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, defaul
 Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
 
 if game.PlaceId==13197060622 then
+	local PlaceFlags={"Scoped","Reloading","Plantinggg","Defusing"}
 	local Players=game:GetService("Players")
 	local ReplicatedStorage=game:GetService("ReplicatedStorage")
 	local PlayerStates={}
@@ -5216,7 +5217,7 @@ if game.PlaceId==13197060622 then
 	Players.PlayerRemoving:Connect(function(player)
 		PlayerStates[player]=nil
 	end)
-	for _,flagName in ipairs(SupportedFlags) do
+	for _,flagName in ipairs(PlaceFlags) do
 		ESP:AddFlag(flagName,function(player)
 			local st=PlayerStates[player]
 			return st and st[flagName]==true

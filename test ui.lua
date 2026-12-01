@@ -5051,7 +5051,7 @@ local function addESPSection(sec, tbl, prefix)
     distPop:dropdown({name = "Distance Position", items = {"Top", "Bottom", "Left", "Right", "Name"}, default = tbl.DistancePos, flag = prefix.."_distance_pos", callback = function(v) tbl.DistancePos = v end})
     distPop:slider({name = "Distance Slot", min = 1, max = 10, default = tbl.DistanceSlot or 4, interval = 1, flag = prefix.."_distance_slot", callback = function(v) tbl.DistanceSlot = v end})
 	
-	local SupportedFlags=game.PlaceId==13197060622 and{"Scoped","Reloading","Plantinggg","Defusing"}or{"Walking","Jumping","Swimming","Dih"}
+	local SupportedFlags=game.PlaceId==13197060622 and{"Scoped","Reloading","Planting","Defusing"}or{"Walking","Jumping","Swimming","Dih"}
 	local flags=sec:toggle({name="Flags",default=tbl.Flags,flag=prefix.."_flags",callback=function(v)tbl.Flags=v end})
 	flags:colorpicker({flag=prefix.."_flag_color1",color=tbl.FlagColor1 or Color3.fromRGB(255,255,255),callback=function(c)tbl.FlagColor1=c end})
 	flags:colorpicker({flag=prefix.."_flag_color2",color=tbl.FlagColor2 or Color3.fromRGB(200,200,200),callback=function(c)tbl.FlagColor2=c end})
@@ -5171,14 +5171,14 @@ Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, defaul
 Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
 
 if game.PlaceId==13197060622 then
-	local PlaceFlags={"Scoped","Reloading","Plantinggg","Defusing"}
+	local PlaceFlags={"Scoped","Reloading","Planting","Defusing"}
 	local Players=game:GetService("Players")
 	local ReplicatedStorage=game:GetService("ReplicatedStorage")
 	local PlayerStates={}
 	local function GetState(player)
 		local st=PlayerStates[player]
 		if not st then
-			st={Scoped=false,Reloading=false,Plantinggg=false,Defusing=false,Timers={}}
+			st={Scoped=false,Reloading=false,Planting=false,Defusing=false,Timers={}}
 			PlayerStates[player]=st
 		end
 		return st
@@ -5202,16 +5202,17 @@ if game.PlaceId==13197060622 then
 		local action=data[1]
 		local st=GetState(player)
 		if action=="Scope" then
-			st.Scoped=data[3] and true or false
+			local v=data[3]
+			st.Scoped=(v==true) or (type(v)=="number" and v>0)
 		elseif action=="Reload" then
 			st.Scoped=false
 			PulseFlag(player,"Reloading",2.2)
 		elseif action=="Plant" or action=="ButtonPress" then
-			st.Plantinggg=true
+			st.Planting=true
 			st.Defusing=false
 		elseif action=="Defuse" then
 			st.Defusing=true
-			st.Plantinggg=false
+			st.Planting=false
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

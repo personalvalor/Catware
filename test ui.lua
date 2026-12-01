@@ -5162,6 +5162,48 @@ Setting:dropdown({name = "Health Font", items = fontList, default = ESP.Settings
 Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, default = ESP.Settings.TextGradientAnimated and "Animated" or "Static", flag = "esp_text_gradient", callback = function(v) ESP.Settings.TextGradientAnimated = (v == "Animated") end})
 Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
 
+if game.PlaceId == 13197060622 then
+    local Players = game:GetService("Players")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+    local ScopedPlayers = {}
+    local InspectingPlayers = {}
+
+    local EquipmentEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ServerUpdateEvents"):WaitForChild("EquipmentFrameworkEventReceive")
+
+    EquipmentEvent.OnClientEvent:Connect(function(player, data)
+        if typeof(player) ~= "Instance" or not player:IsA("Player") then return end
+        if typeof(data) ~= "table" then return end
+
+        local action = data[1]
+        if action == "ScopeZoom" then
+            if data[3] == true then
+                ScopedPlayers[player] = true
+            else
+                ScopedPlayers[player] = nil
+            end
+        elseif action == "Inspect" then
+            InspectingPlayers[player] = true
+            task.delay(3.5, function()
+                InspectingPlayers[player] = nil
+            end)
+        end
+    end)
+
+    Players.PlayerRemoving:Connect(function(player)
+        ScopedPlayers[player] = nil
+        InspectingPlayers[player] = nil
+    end)
+
+    ESP:AddFlag("Scoped", function(player)
+        return ScopedPlayers[player] == true
+    end)
+
+    ESP:AddFlag("Inspecting", function(player)
+        return InspectingPlayers[player] == true
+    end)
+end
+
 local designSource = Setting:textbox({name = "Design Loadstring", flag = "esp_design_source", placeholder = "URL or Lua returning designs"})
 Setting:button({name = "Load Designs", callback = function()
     local ok, res = ESP:LoadDesigns(designSource.value or "")

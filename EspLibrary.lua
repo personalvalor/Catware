@@ -505,19 +505,23 @@ local function poolGet(key)
 end
 
 local function layBar(key, side, x, y, w, h)
-    local gap = 2.5
+    local thick = 0.5
     local r = poolGet(key)
     if side == "Left" then
-        r.x, r.y, r.w, r.h, r.vertical = x - gap - 1 - LOFF.Left, y, 1, h, true
+        local gap = 2.5
+        r.x, r.y, r.w, r.h, r.vertical = x - gap - thick - LOFF.Left, y, thick, h, true
         LOFF.Left += gap
     elseif side == "Right" then
-        r.x, r.y, r.w, r.h, r.vertical = x + w + gap + LOFF.Right, y, 1, h, true
+        local gap = 2.5
+        r.x, r.y, r.w, r.h, r.vertical = x + w + gap + LOFF.Right, y, thick, h, true
         LOFF.Right += gap
     elseif side == "Top" then
-        r.x, r.y, r.w, r.h, r.vertical = x, y - gap - 1 - LOFF.Top, w, 1, false
+        local gap = 4
+        r.x, r.y, r.w, r.h, r.vertical = x, y - gap - thick - LOFF.Top, w, thick, false
         LOFF.Top += gap
     else
-        r.x, r.y, r.w, r.h, r.vertical = x, y + h + gap + LOFF.Bottom, w, 1, false
+        local gap = 4
+        r.x, r.y, r.w, r.h, r.vertical = x, y + h + gap + LOFF.Bottom, w, thick, false
         LOFF.Bottom += gap
     end
     r.side = side

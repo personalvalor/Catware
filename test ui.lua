@@ -5051,13 +5051,13 @@ local function addESPSection(sec, tbl, prefix)
     distPop:dropdown({name = "Distance Position", items = {"Top", "Bottom", "Left", "Right", "Name"}, default = tbl.DistancePos, flag = prefix.."_distance_pos", callback = function(v) tbl.DistancePos = v end})
     distPop:slider({name = "Distance Slot", min = 1, max = 10, default = tbl.DistanceSlot or 4, interval = 1, flag = prefix.."_distance_slot", callback = function(v) tbl.DistanceSlot = v end})
 
+    local DefaultFlags={"Scoped","Reloading","Plantinggg","Defusing"}
     local flags=sec:toggle({name="Flags",default=tbl.Flags,flag=prefix.."_flags",callback=function(v)tbl.Flags=v end})
     flags:colorpicker({flag=prefix.."_flag_color1",color=tbl.FlagColor1 or Color3.fromRGB(255,255,255),callback=function(c)tbl.FlagColor1=c end})
     flags:colorpicker({flag=prefix.."_flag_color2",color=tbl.FlagColor2 or Color3.fromRGB(200,200,200),callback=function(c)tbl.FlagColor2=c end})
     local flagsPop=flags:gear({title="Flag Options"})
-    flagsPop:dropdown({name="Selected Flags",items={"Walking","Jumping","Swimming","Dih","Scoped","Inspecting"},default=tbl.SelectedFlags or {"Walking","Jumping","Swimming","Dih"},multi=true,flag=prefix.."_selected_flags",callback=function(v)tbl.SelectedFlags=v end})
+    flagsPop:dropdown({name="Selected Flags",items=DefaultFlags,default=tbl.SelectedFlags or DefaultFlags,multi=true,flag=prefix.."_selected_flags",callback=function(v)tbl.SelectedFlags=v end})
     flagsPop:dropdown({name="Flags Position",items={"Top","Bottom","Left","Right"},default=tbl.FlagsPos or "Right",flag=prefix.."_flags_pos",callback=function(v)tbl.FlagsPos=v end})
-        
     local tool = sec:toggle({name = "Tool", default = tbl.Tool, flag = prefix.."_tool", callback = function(v) tbl.Tool = v end})
     tool:colorpicker({flag = prefix.."_tool_color", color = tbl.ToolColor, callback = function(c) tbl.ToolColor = c end})
     tool:colorpicker({flag = prefix.."_tool_color2", color = tbl.ToolColor2, callback = function(c) tbl.ToolColor2 = c end})
@@ -5169,46 +5169,58 @@ Setting:dropdown({name = "Health Font", items = fontList, default = ESP.Settings
 Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, default = ESP.Settings.TextGradientAnimated and "Animated" or "Static", flag = "esp_text_gradient", callback = function(v) ESP.Settings.TextGradientAnimated = (v == "Animated") end})
 Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
 
-if game.PlaceId == 13197060622 then
-    local Players = game:GetService("Players")
-    local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-    local ScopedPlayers = {}
-    local InspectingPlayers = {}
-
-    local EquipmentEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ServerUpdateEvents"):WaitForChild("EquipmentFrameworkEventReceive")
-
-    EquipmentEvent.OnClientEvent:Connect(function(player, data)
-        if typeof(player) ~= "Instance" or not player:IsA("Player") then return end
-        if typeof(data) ~= "table" then return end
-
-        local action = data[1]
-        if action == "ScopeZoom" then
-            if data[3] == true then
-                ScopedPlayers[player] = true
-            else
-                ScopedPlayers[player] = nil
-            end
-        elseif action == "Inspect" then
-            InspectingPlayers[player] = true
-            task.delay(3.5, function()
-                InspectingPlayers[player] = nil
-            end)
-        end
-    end)
-
-    Players.PlayerRemoving:Connect(function(player)
-        ScopedPlayers[player] = nil
-        InspectingPlayers[player] = nil
-    end)
-
-    ESP:AddFlag("Scoped", function(player)
-        return ScopedPlayers[player] == true
-    end)
-
-    ESP:AddFlag("Inspecting", function(player)
-        return InspectingPlayers[player] == true
-    end)
+if game.PlaceId==13197060622 then
+	local Players=game:GetService("Players")
+	local ReplicatedStorage=game:GetService("ReplicatedStorage")
+	local PlayerStates={}
+	local function GetState(player)
+		local st=PlayerStates[player]
+		if not st then
+			st={Scoped=false,Reloading=false,Plantinggg=false,Defusing=false,Timers={}}
+			PlayerStates[player]=st
+		end
+		return st
+	end
+	local function PulseFlag(player,flagName,duration)
+		local st=GetState(player)
+		st[flagName]=true
+		local token=(st.Timers[flagName] or 0)+1
+		st.Timers[flagName]=token
+		task.delay(duration,function()
+			local cur=PlayerStates[player]
+			if cur and cur.Timers[flagName]==token then
+				cur[flagName]=false
+			end
+		end)
+	end
+	local EquipmentEvent=ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ServerUpdateEvents"):WaitForChild("EquipmentFrameworkEventReceive")
+	EquipmentEvent.OnClientEvent:Connect(function(player,data)
+		if typeof(player)~="Instance" or not player:IsA("Player") then return end
+		if typeof(data)~="table" then return end
+		local action=data[1]
+		local st=GetState(player)
+		if action=="Scope" then
+			st.Scoped=data[3] and true or false
+		elseif action=="Reload" then
+			st.Scoped=false
+			PulseFlag(player,"Reloading",2.2)
+		elseif action=="Plant" or action=="ButtonPress" then
+			st.Plantinggg=true
+			st.Defusing=false
+		elseif action=="Defuse" then
+			st.Defusing=true
+			st.Plantinggg=false
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		PlayerStates[player]=nil
+	end)
+	for _,flagName in ipairs(DefaultFlags) do
+		ESP:AddFlag(flagName,function(player)
+			local st=PlayerStates[player]
+			return st and st[flagName]==true
+		end)
+	end
 end
 
 local designSource = Setting:textbox({name = "Design Loadstring", flag = "esp_design_source", placeholder = "URL or Lua returning designs"})

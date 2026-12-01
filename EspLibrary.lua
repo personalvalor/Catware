@@ -1,4 +1,4 @@
-print('2')
+print('3')
 
 local cloneref = cloneref or function(o) return o end
 
@@ -529,11 +529,11 @@ local function layBar(key, side, x, y, w, h)
         r.x, r.y, r.w, r.h, r.vertical = x + w + gap + LOFF.Right, y, thick, h, true
         LOFF.Right += gap + thick
     elseif side == "Top" then
-        local gap, thick = 3, 1
+        local gap, thick = 4, 2
         r.x, r.y, r.w, r.h, r.vertical = x, y - gap - thick - LOFF.Top, w, thick, false
         LOFF.Top += gap + thick
     else
-        local gap, thick = 3, 1
+        local gap, thick = 4, 2
         r.x, r.y, r.w, r.h, r.vertical = x, y + h + gap + LOFF.Bottom, w, thick, false
         LOFF.Bottom += gap + thick
     end

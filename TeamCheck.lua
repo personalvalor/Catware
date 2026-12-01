@@ -20,7 +20,8 @@ local GameNames = {
     [6035872082] = "Rivals",
     [13197060622] = "Strike Force",
     [72920620366355] = "Operation One",
-    [122947932880352] = "Miami Crime RP"
+    [122947932880352] = "Miami Crime RP",
+    [107950040366711] = "Voxel Gun"
 }
 
 local currentGame = GameNames[game.PlaceId] or "Unknown"
@@ -91,7 +92,20 @@ local function getMM2Role(plr)
     return nil
 end
 
+local function isTeammate(p)
+    if not p or p == LocalPlayer then return false end
+    if LocalPlayer.Team and p.Team and LocalPlayer.Team == p.Team then return true end
+    local a = LocalPlayer:GetAttribute("Team")
+    local b = p:GetAttribute("Team")
+    if a and b and a == b then return true end
+    return false
+end
+
 local IsTeam = function(plr)
+    if game.PlaceId == 107950040366711 then
+        return isTeammate(plr)
+    end
+
     if currentGame == "StrafeFPS" then
         local c = plr.Character
         if not c then

@@ -42,6 +42,11 @@ local KEY_COLORS = {
     [2] = rgb(0, 0, 255),
 }
 
+local HITBOX_HEAD = { "Bip001 Head", "Bip001 HeadNub", "Head", "PLAYER_Head" }
+local HITBOX_BODY = { "Bip001 Spine1", "Bip001 Spine", "Bip001 Pelvis", "Bip001", "HumanoidRootPart", "UpperTorso", "Torso" }
+
+local ARMOR_DEFAULT = { rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170) }
+
 local CHAMS_DESIGNS = {
     Neon = { Style = 0, Brightness = 1.1, Contrast = 1.1, Bloom = 0.4, BloomSpread = 3.0, Speed = 1.5, Scale = 3.0 },
     Matrix = { Style = 1, Brightness = 1.2, Contrast = 1.0, Bloom = 0.5, BloomSpread = 3.5, Speed = 1.2, Scale = 2.5 },
@@ -75,6 +80,7 @@ local function chamsFromDesign(name, into)
 end
 
 local function entitySettings(p)
+    local armor = p.armor or ARMOR_DEFAULT
     return {
         Enabled = false,
         BoxEnabled = false, BoxType = "Corner", Thickness = 1, LineColor = p.main,
@@ -97,7 +103,7 @@ local function entitySettings(p)
         HealthBar = false, HealthText = false, HealthBarPos = "Left",
         HealthHigh = p.health[1], HealthMid = p.health[2], HealthLow = p.health[3],
         ArmorBar = false, ArmorBarPos = "Left",
-        ArmorHigh = p.health[1], ArmorMid = p.health[2], ArmorLow = p.health[3],
+        ArmorHigh = armor[1], ArmorMid = armor[2], ArmorLow = armor[3],
         HeadDot = false, HeadDotColor = rgb(255, 255, 255), HeadDotSize = 20, HeadDotOutlineThickness = 1,
         Skeleton = false, SkeletonThickness = 1, SkeletonMaxDistance = 400, SkeletonColor = p.main, SkeletonColor2 = p.skel2,
         Tracers = false, TracerThickness = 1, TracerOrigin = "Bottom", TracerColor = p.main,
@@ -120,6 +126,7 @@ espModule.Settings = {
         main = rgb(255, 80, 80), fill1 = rgb(255, 80, 80), fill2 = rgb(255, 40, 40), skel2 = rgb(200, 200, 200),
         text1 = rgb(255, 255, 255), text2 = rgb(200, 200, 200),
         health = {rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40)},
+        armor = {rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170)},
     }),
     Teammate = entitySettings({
         key = 1, design = "Frost",
@@ -127,6 +134,7 @@ espModule.Settings = {
         main = rgb(0, 180, 255), fill1 = rgb(0, 180, 255), fill2 = rgb(0, 100, 200), skel2 = rgb(100, 150, 200),
         text1 = rgb(180, 230, 255), text2 = rgb(100, 150, 200),
         health = {rgb(0, 200, 255), rgb(100, 200, 255), rgb(30, 80, 140)},
+        armor = {rgb(200, 140, 255), rgb(160, 100, 230), rgb(100, 60, 170)},
     }),
     AI = entitySettings({
         key = 2, design = "Lava",
@@ -134,6 +142,7 @@ espModule.Settings = {
         main = rgb(255, 200, 50), fill1 = rgb(255, 200, 50), fill2 = rgb(255, 150, 0), skel2 = rgb(200, 150, 50),
         text1 = rgb(255, 255, 255), text2 = rgb(200, 200, 200),
         health = {rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40)},
+        armor = {rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170)},
     }),
     Items = {
         Enabled = false, MaxDistance = 200, TextSize = 12,
@@ -437,11 +446,9 @@ local function getTeamValue(plr)
     return nil
 end
 
-local SPECIAL_PLACE = 72920620366355
-
 espModule.IsTeam = function(plr)
     if not plr or plr == LocalPlayer then return false end
-    if game.PlaceId == SPECIAL_PLACE then
+    if game.PlaceId == 72920620366355 then
         local myTeam = getTeamValue(LocalPlayer)
         local theirTeam = getTeamValue(plr)
         if myTeam == nil or theirTeam == nil then return false end
@@ -464,7 +471,7 @@ task.spawn(function()
         local original = fn
         espModule.IsTeam = function(plr)
             if not plr or plr == LocalPlayer then return false end
-            if game.PlaceId == SPECIAL_PLACE then
+            if game.PlaceId == 72920620366355 then
                 local myTeam = getTeamValue(LocalPlayer)
                 local theirTeam = getTeamValue(plr)
                 if myTeam == nil or theirTeam == nil then return false end
@@ -517,11 +524,11 @@ local function layBar(key, side, x, y, w, h)
         r.x, r.y, r.w, r.h, r.vertical = x + w + gap + LOFF.Right, y, thick, h, true
         LOFF.Right += gap + thick
     elseif side == "Top" then
-        local gap, thick = 4, 2
+        local gap, thick = 3, 1
         r.x, r.y, r.w, r.h, r.vertical = x, y - gap - thick - LOFF.Top, w, thick, false
         LOFF.Top += gap + thick
     else
-        local gap, thick = 4, 2
+        local gap, thick = 3, 1
         r.x, r.y, r.w, r.h, r.vertical = x, y + h + gap + LOFF.Bottom, w, thick, false
         LOFF.Bottom += gap + thick
     end
@@ -1321,8 +1328,8 @@ function Renderer:Corner(x, y, w, h, thick, color, tr)
         self.cw, self.ch = w, h
         box.Size = fromOffset(w, h)
     end
-    local maxAllowed = mmin(50, floor(mmin(w, h) * 0.42))
-    local len = clamp(floor(mmin(w, h) * 0.3), 4, mmax(4, maxAllowed))
+    local maxAllowed = mmin(64, floor(mmin(w, h) * 0.46))
+    local len = clamp(floor(mmin(w, h) * 0.38), 5, mmax(5, maxAllowed))
     if self.cLen == len and self.cThick == thick and self.cColor == color and self.cTr == tr then return end
     self.cLen, self.cThick, self.cColor, self.cTr = len, thick, color, tr
     for i = 1, 4 do
@@ -1938,6 +1945,7 @@ local function bindCharacter(rec, character, humanoid, isVM)
     rec.boneParts, rec.boneIdx = nil, nil
     rec.isR15 = false
     local pl = {}
+    local hbHead
     if isVM then
         collectParts(character, VM_PARTS, rec.parts)
         if #rec.parts == 0 then
@@ -1962,6 +1970,35 @@ local function bindCharacter(rec, character, humanoid, isVM)
             for i = 1, 5 do
                 if others[i] then pl[#pl + 1] = { torsoPart, others[i] } end
             end
+        end
+    elseif game.PlaceId == 107950040366711 then
+        for i = 1, #HITBOX_HEAD do
+            local p = character:FindFirstChild(HITBOX_HEAD[i], true)
+            if p and p:IsA("BasePart") then
+                hbHead = p
+                rec.parts[#rec.parts + 1] = p
+                break
+            end
+        end
+        local chain = {}
+        for i = 1, #HITBOX_BODY do
+            local p = character:FindFirstChild(HITBOX_BODY[i], true)
+            if p and p:IsA("BasePart") then
+                rec.parts[#rec.parts + 1] = p
+                if HITBOX_BODY[i] ~= "HumanoidRootPart" then chain[#chain + 1] = p end
+            end
+        end
+        if #rec.parts == 0 then
+            collectAnyParts(character, rec.parts)
+        end
+        rec.root = character:FindFirstChild("HumanoidRootPart", true)
+            or chain[1]
+            or hbHead
+            or character.PrimaryPart
+            or character:FindFirstChildWhichIsA("BasePart", true)
+        if hbHead and chain[1] then pl[#pl + 1] = { hbHead, chain[1] } end
+        for i = 1, mmin(#chain, 3) - 1 do
+            pl[#pl + 1] = { chain[i], chain[i + 1] }
         end
     else
         rec.isR15 = character:FindFirstChild("UpperTorso") ~= nil
@@ -1995,7 +2032,7 @@ local function bindCharacter(rec, character, humanoid, isVM)
         if p.Name ~= "HumanoidRootPart" then rec.adParts[#rec.adParts + 1] = p end
     end
 
-    local head = character:FindFirstChild("Head") or character:FindFirstChild("head")
+    local head = hbHead or character:FindFirstChild("Head") or character:FindFirstChild("head")
     if head then
         rec.headPart = head:IsA("BasePart") and head or head:FindFirstChildWhichIsA("BasePart", true)
     else
@@ -2515,7 +2552,7 @@ local function render(rec, cfg, dist)
     if lay.armor then
         local r = lay.armor
         local armRatio = clamp(d.armor / 100, 0, 1)
-        renderer:Bar("armor", r.x, r.y, r.w, r.h, armRatio, r.vertical, cfg.HealthHigh, cfg.HealthMid, cfg.HealthLow, tr)
+        renderer:Bar("armor", r.x, r.y, r.w, r.h, armRatio, r.vertical, cfg.ArmorHigh, cfg.ArmorMid, cfg.ArmorLow, tr)
     end
 
     if lay.name and d.name then
@@ -3172,7 +3209,7 @@ local function step()
     if anyEntity then
         state.hadEntities = true
 
-        if game.PlaceId == SPECIAL_PLACE then
+        if game.PlaceId == 72920620366355 then
             if now - state.vmAt > 0.25 then
                 state.vmAt = now
                 local folder = workspace:FindFirstChild("Viewmodels")

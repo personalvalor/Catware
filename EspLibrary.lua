@@ -1,3 +1,5 @@
+print('1')
+
 local cloneref = cloneref or function(o) return o end
 
 local Players = cloneref(game:GetService("Players"))
@@ -507,13 +509,13 @@ end
 local function layBar(key, side, x, y, w, h)
     local r = poolGet(key)
     if side == "Left" then
-        local gap, thick = 2.5, 0.5
+        local gap, thick = 3, 1
         r.x, r.y, r.w, r.h, r.vertical = x - gap - thick - LOFF.Left, y, thick, h, true
-        LOFF.Left += gap
+        LOFF.Left += gap + thick
     elseif side == "Right" then
-        local gap, thick = 2.5, 0.5
+        local gap, thick = 3, 1
         r.x, r.y, r.w, r.h, r.vertical = x + w + gap + LOFF.Right, y, thick, h, true
-        LOFF.Right += gap
+        LOFF.Right += gap + thick
     elseif side == "Top" then
         local gap, thick = 4, 2
         r.x, r.y, r.w, r.h, r.vertical = x, y - gap - thick - LOFF.Top, w, thick, false

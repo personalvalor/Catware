@@ -1,5 +1,3 @@
-print('3')
-
 local cloneref = cloneref or function(o) return o end
 
 local Players = cloneref(game:GetService("Players"))

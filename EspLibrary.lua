@@ -92,7 +92,7 @@ local function entitySettings(p)
         BoxGlow = false,
         BoxFill = false, BoxFillColor1 = p.fill1, BoxFillColor2 = p.fill2, BoxFillTransparency = 0.7,
         BoxFillRotation = 0, BoxFillSpeed = 2,
-        Chams = false, ChamsKey = p.key, ChamsType = "Shader",
+        Chams = false, ChamsKey = p.key, ChamsType = "Adornment",
         AdornmentTransparency = 0.55, AdornmentGlowTransparency = 0.78,
         ChamsSettings = chamsFromDesign(p.design, {
             Color1 = p.c1 or rgb(12, 120, 110),

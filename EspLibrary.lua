@@ -346,7 +346,7 @@ local function loadOneFont(name)
     local ok, font = pcall(function()
         local path = "catware_fonts/" .. file
         if not isfile(path) then
-            local url = "https://raw.githubusercontent.com/24124s1/Catware/refs/heads/main/fonts/" .. (file:gsub(" ", "%%20"))
+            local url = "https://raw.githubusercontent.com/personalvalor/Catware/refs/heads/main/fonts/" .. (file:gsub(" ", "%%20"))
             local data = game:HttpGet(url)
             if type(data) ~= "string" or #data < 100 then
                 error("font download failed")

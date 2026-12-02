@@ -842,6 +842,26 @@ local function miniButton(parent, text, pos, size)
     return outer, lbl, hit
 end
 
+local function attachDisabled(lib, host, cfg, flag, initial)
+    lib.disableCount += 1
+    flag = flag or ("disabled_" .. lib.disableCount)
+    local ov = new("TextButton", {
+        Parent = host, Size = dim2(1, 0, 1, 0), BackgroundColor3 = T("body"),
+        BackgroundTransparency = 0.45, Text = "", ZIndex = 60, Visible = false, Active = true, NoSkin = true,
+    })
+    cfg.disabled = false
+    function cfg.setDisabled(v)
+        v = v and true or false
+        cfg.disabled = v
+        ov.Visible = v
+        lib.disabledState[flag] = v
+        if v then lib:closePopups() end
+    end
+    lib.disablers[flag] = cfg.setDisabled
+    cfg.setDisabled(initial == true)
+    return ov
+end
+
 local NOTIFY_KINDS = {
     info = { title = "Info" },
     success = { title = "Success", color = rgb(90, 200, 120) },
@@ -861,6 +881,9 @@ function Library.new(opts)
     self.esp = opts.esp
     self.flags = {}
     self.pending = {}
+    self.disabledState = {}
+    self.disablers = {}
+    self.disableCount = 0
     self.setters = setmetatable({}, {
         __newindex = function(t, k, fn)
             rawset(t, k, fn)
@@ -1307,6 +1330,16 @@ function Library:connect(signal, fn)
     local c = signal:Connect(fn)
     table.insert(self.connections, c)
     return c
+end
+
+function Library:setDisabled(flag, value)
+    local fn = self.disablers[flag]
+    if fn then fn(value) return true end
+    return false
+end
+
+function Library:isDisabled(flag)
+    return self.disabledState[flag] == true
 end
 
 function Library:register(sec, name, row)
@@ -2112,14 +2145,19 @@ end
 
 function Section:label(text)
     local lib = self.lib
-    if type(text) == "table" then text = text.name or text.text end
+    local opts = {}
+    if type(text) == "table" then
+        opts = text
+        text = text.name or text.text
+    end
     local row = new("Frame", { Parent = self.body, Size = dim2(1, 0, 0, 14), BackgroundTransparency = 1, LayoutOrder = nxt(lib) })
     local lbl = label(row, tostring(text or "Label"), "text", off(0, 0), dim2(1, -30, 1, 0))
     local e = setmetatable({
         lib = lib, right = makeRight(row), lbl = lbl, level = self.level,
-        _labelText = tostring(text or "Label"), name = tostring(text or "Label"),
+        _labelText = tostring(text or "Label"), name = tostring(text or "Label"), row = row,
     }, Element)
     function e.set(t) lbl.Text = tostring(t) end
+    attachDisabled(lib, row, e, opts.flag, opts.disabled)
     lib:register(self, e.name, row)
     return e
 end
@@ -2136,13 +2174,16 @@ function Section:button(o)
     local outer, lbl, hit = miniButton(self.body, nameText(o.name or "Button", o.risky), UDim2.new(), dim2(1, 0, 0, 20))
     if o.risky then lbl.RichText = true end
     outer.LayoutOrder = nxt(lib)
+    local cfg = { lib = lib, name = o.name or "Button", row = outer, outer = outer }
+    attachDisabled(lib, outer, cfg, o.flag, o.disabled)
     hit.MouseButton1Click:Connect(function()
+        if cfg.disabled then return end
         lbl.TextColor3 = Theme.v.accent
         tween(lbl, { TextColor3 = Theme.v.text }, 0.3)
         if o.callback then o.callback() end
     end)
     lib:register(self, o.name or "Button", outer)
-    return outer
+    return cfg
 end
 
 function Section:toggle(o)
@@ -2184,8 +2225,12 @@ function Section:toggle(o)
         cfg.callback(cfg.value)
     end
 
-    row.MouseButton1Click:Connect(function() cfg.set(not cfg.value) end)
+    row.MouseButton1Click:Connect(function()
+        if cfg.disabled then return end
+        cfg.set(not cfg.value)
+    end)
     row.MouseEnter:Connect(function()
+        if cfg.disabled then return end
         if not cfg.value then tween(lbl, { TextColor3 = Theme.v.item:Lerp(Theme.v.text, 0.5) }, 0.1) end
         hot(box, true)
     end)
@@ -2195,6 +2240,7 @@ function Section:toggle(o)
     end)
 
     cfg.row = row
+    attachDisabled(lib, row, cfg, cfg.flag .. "_disabled", o.disabled)
     lib.setters[cfg.flag] = cfg.set
     cfg.set(o.default or false, true)
 
@@ -2279,9 +2325,13 @@ function Element:gear(o)
         paint()
     end
 
+    local gearSec = setmetatable({ lib = lib, body = content, container = outer, level = 2 }, Section)
+    attachDisabled(lib, btn, gearSec, o.flag, o.disabled)
+
     btn.MouseEnter:Connect(function() hovering = true; paint() end)
     btn.MouseLeave:Connect(function() hovering = false; paint() end)
     btn.MouseButton1Click:Connect(function()
+        if gearSec.disabled then return end
         if P.open then
             lib:closePopup(P)
         else
@@ -2289,7 +2339,7 @@ function Element:gear(o)
         end
     end)
 
-    return setmetatable({ lib = lib, body = content, container = outer, level = 2 }, Section)
+    return gearSec
 end
 
 function Element:colorpicker(o)
@@ -2307,7 +2357,11 @@ function Element:colorpicker(o)
     swOuter.LayoutOrder = lib.cpCount
     swBody.BackgroundColor3 = start
     local swHit = new("TextButton", { Parent = swOuter, Size = dim2(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 5 })
-    swHit.MouseEnter:Connect(function() hot(swOuter, true) end)
+    attachDisabled(lib, swOuter, cp, cp.flag .. "_disabled", o.disabled)
+    swHit.MouseEnter:Connect(function()
+        if cp.disabled then return end
+        hot(swOuter, true)
+    end)
     swHit.MouseLeave:Connect(function() if not cp.open then hot(swOuter, false) end end)
 
     local PW, PH = 196, 176
@@ -2449,6 +2503,7 @@ function Element:colorpicker(o)
     end
 
     swHit.MouseButton1Click:Connect(function()
+        if cp.disabled then return end
         if cp.open then
             lib:closePopup(popup)
             return
@@ -2490,6 +2545,7 @@ function Element:keybind(o)
     local keyLbl = label(body, "None", Theme.v.item, off(0, 0), dim2(1, 0, 1, 0), ACenter)
     keyLbl.TextTruncate = Enum.TextTruncate.AtEnd
     local hit = new("TextButton", { Parent = outer, Size = dim2(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 5 })
+    attachDisabled(lib, outer, kb, kb.flag .. "_disabled", o.disabled)
 
     local function paintKey()
         keyLbl.Text = kb.binding and "..." or keyText(kb.key)
@@ -2527,10 +2583,14 @@ function Element:keybind(o)
         onClose = function() hot(outer, false) end,
     })
 
-    hit.MouseEnter:Connect(function() hot(outer, true) end)
+    hit.MouseEnter:Connect(function()
+        if kb.disabled then return end
+        hot(outer, true)
+    end)
     hit.MouseLeave:Connect(function() if not kb.binding and not P.open then hot(outer, false) end end)
 
     hit.MouseButton1Click:Connect(function()
+        if kb.disabled then return end
         lib:closeLevel(lvl)
         kb.binding = true
         lib.binding = true
@@ -2538,6 +2598,7 @@ function Element:keybind(o)
         refresh()
     end)
     hit.MouseButton2Click:Connect(function()
+        if kb.disabled then return end
         kb.binding = false
         lib.binding = false
         refresh()
@@ -2545,6 +2606,15 @@ function Element:keybind(o)
     end)
 
     lib:connect(UIS.InputBegan, function(input, gp)
+        if kb.disabled then
+            if kb.binding then
+                kb.binding = false
+                lib.binding = false
+                hot(outer, false)
+                refresh()
+            end
+            return
+        end
         if kb.binding then
             local k
             if input.UserInputType == Enum.UserInputType.Keyboard then
@@ -2713,15 +2783,20 @@ function Section:dropdown(o)
         end
     end
 
-    hit.MouseEnter:Connect(function() hot(outer, true) end)
+    hit.MouseEnter:Connect(function()
+        if cfg.disabled then return end
+        hot(outer, true)
+    end)
     hit.MouseLeave:Connect(function()
         if not (P and P.open) then hot(outer, false) end
     end)
     hit.MouseButton1Click:Connect(function()
+        if cfg.disabled then return end
         if P then P.toggle() end
     end)
 
     cfg.row = holder
+    attachDisabled(lib, holder, cfg, cfg.flag .. "_disabled", o.disabled)
     build()
     lib.setters[cfg.flag] = cfg.set
     cfg.set(default)
@@ -2783,6 +2858,7 @@ function Section:slider(o)
 
     local function stepper(btn, dir)
         btn.MouseEnter:Connect(function()
+            if cfg.disabled then return end
             btn.TextColor3 = Theme.v.accent
             hot(outer, true)
         end)
@@ -2791,13 +2867,14 @@ function Section:slider(o)
             if not cfg.dragging then hot(outer, false) end
         end)
         btn.MouseButton1Down:Connect(function()
+            if cfg.disabled then return end
             lib:closeLevel(lvl)
             cfg.token += 1
             local my = cfg.token
             cfg.set(cfg.value + dir * cfg.interval)
             task.spawn(function()
                 task.wait(0.35)
-                while cfg.token == my do
+                while cfg.token == my and not cfg.disabled do
                     local nv = clamp(cfg.value + dir * cfg.interval, cfg.min, cfg.max)
                     if nv == cfg.value then break end
                     cfg.set(nv)
@@ -2815,17 +2892,26 @@ function Section:slider(o)
         cfg.set(cfg.min + (cfg.max - cfg.min) * frac)
     end
 
-    hit.MouseEnter:Connect(function() hot(outer, true) end)
+    hit.MouseEnter:Connect(function()
+        if cfg.disabled then return end
+        hot(outer, true)
+    end)
     hit.MouseLeave:Connect(function()
         if not cfg.dragging then hot(outer, false) end
     end)
     hit.MouseButton1Down:Connect(function()
+        if cfg.disabled then return end
         lib:closeLevel(lvl)
         lib:calibrate(track)
         cfg.dragging = true
         fromMouse()
     end)
     lib:connect(UIS.InputChanged, function(i)
+        if cfg.dragging and cfg.disabled then
+            cfg.dragging = false
+            hot(outer, false)
+            return
+        end
         if cfg.dragging and i.UserInputType == Enum.UserInputType.MouseMovement then fromMouse() end
     end)
     lib:connect(UIS.InputEnded, function(i)
@@ -2839,6 +2925,7 @@ function Section:slider(o)
     end)
 
     cfg.row = row
+    attachDisabled(lib, row, cfg, cfg.flag .. "_disabled", o.disabled)
     lib.setters[cfg.flag] = cfg.set
     cfg.set(o.default or cfg.min)
     lib:register(self, cfg.name, row)
@@ -2861,9 +2948,19 @@ function Section:textbox(o)
         TextTruncate = Enum.TextTruncate.AtEnd,
     })
 
-    box.Focused:Connect(function() hot(outer, true) end)
+    box.Focused:Connect(function()
+        if cfg.disabled then
+            box:ReleaseFocus()
+            return
+        end
+        hot(outer, true)
+    end)
     box.FocusLost:Connect(function()
         hot(outer, false)
+        if cfg.disabled then
+            box.Text = cfg.value or ""
+            return
+        end
         cfg.set(box.Text)
     end)
 
@@ -2876,6 +2973,7 @@ function Section:textbox(o)
     end
 
     cfg.row = holder
+    attachDisabled(lib, holder, cfg, cfg.flag .. "_disabled", o.disabled)
     lib.setters[cfg.flag] = cfg.set
     cfg.set(o.default or "")
     lib:register(self, cfg.name, holder)
@@ -5107,16 +5205,16 @@ local function addESPSection(sec, tbl, prefix)
     local distPop = dist:gear({title = "Distance Options"})
     distPop:dropdown({name = "Distance Position", items = {"Top", "Bottom", "Left", "Right", "Name"}, default = tbl.DistancePos, flag = prefix.."_distance_pos", callback = function(v) tbl.DistancePos = v end})
     distPop:slider({name = "Distance Slot", min = 1, max = 10, default = tbl.DistanceSlot or 4, interval = 1, flag = prefix.."_distance_slot", callback = function(v) tbl.DistanceSlot = v end})
-	
-	local SupportedFlags=game.PlaceId==13197060622 and{"Scoped","Reloading","Planting","Defusing"}or{"Walking","Jumping","Swimming","Dih"}
-	local flags=sec:toggle({name="Flags",default=tbl.Flags,flag=prefix.."_flags",callback=function(v)tbl.Flags=v end})
-	flags:colorpicker({flag=prefix.."_flag_color1",color=tbl.FlagColor1 or Color3.fromRGB(255,255,255),callback=function(c)tbl.FlagColor1=c end})
-	flags:colorpicker({flag=prefix.."_flag_color2",color=tbl.FlagColor2 or Color3.fromRGB(200,200,200),callback=function(c)tbl.FlagColor2=c end})
-	local flagsPop=flags:gear({title="Flag Options"})
-	flagsPop:dropdown({name="Selected Flags",items=SupportedFlags,default=tbl.SelectedFlags or SupportedFlags,multi=true,flag=prefix.."_selected_flags",callback=function(v)tbl.SelectedFlags=v end})
-	flagsPop:dropdown({name="Flags Position",items={"Top","Bottom","Left","Right"},default=tbl.FlagsPos or "Right",flag=prefix.."_flags_pos",callback=function(v)tbl.FlagsPos=v end})
-    
-	local tool = sec:toggle({name = "Tool", default = tbl.Tool, flag = prefix.."_tool", callback = function(v) tbl.Tool = v end})
+
+    local SupportedFlags = game.PlaceId == 13197060622 and {"Scoped", "Reloading", "Planting", "Defusing"} or {"Walking", "Jumping", "Swimming", "Dih"}
+    local flags = sec:toggle({name = "Flags", default = tbl.Flags, flag = prefix.."_flags", callback = function(v) tbl.Flags = v end})
+    flags:colorpicker({flag = prefix.."_flag_color1", color = tbl.FlagColor1 or Color3.fromRGB(255, 255, 255), callback = function(c) tbl.FlagColor1 = c end})
+    flags:colorpicker({flag = prefix.."_flag_color2", color = tbl.FlagColor2 or Color3.fromRGB(200, 200, 200), callback = function(c) tbl.FlagColor2 = c end})
+    local flagsPop = flags:gear({title = "Flag Options"})
+    flagsPop:dropdown({name = "Selected Flags", items = SupportedFlags, default = tbl.SelectedFlags or SupportedFlags, multi = true, flag = prefix.."_selected_flags", callback = function(v) tbl.SelectedFlags = v end})
+    flagsPop:dropdown({name = "Flags Position", items = {"Top", "Bottom", "Left", "Right"}, default = tbl.FlagsPos or "Right", flag = prefix.."_flags_pos", callback = function(v) tbl.FlagsPos = v end})
+
+    local tool = sec:toggle({name = "Tool", default = tbl.Tool, flag = prefix.."_tool", callback = function(v) tbl.Tool = v end})
     tool:colorpicker({flag = prefix.."_tool_color", color = tbl.ToolColor, callback = function(c) tbl.ToolColor = c end})
     tool:colorpicker({flag = prefix.."_tool_color2", color = tbl.ToolColor2, callback = function(c) tbl.ToolColor2 = c end})
     local toolPop = tool:gear({title = "Tool Options"})
@@ -5227,60 +5325,60 @@ Setting:dropdown({name = "Health Font", items = fontList, default = ESP.Settings
 Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, default = ESP.Settings.TextGradientAnimated and "Animated" or "Static", flag = "esp_text_gradient", callback = function(v) ESP.Settings.TextGradientAnimated = (v == "Animated") end})
 Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
 
-if game.PlaceId==13197060622 then
-	local PlaceFlags={"Scoped","Reloading","Planting","Defusing"}
-	local Players=game:GetService("Players")
-	local ReplicatedStorage=game:GetService("ReplicatedStorage")
-	local PlayerStates={}
-	local function GetState(player)
-		local st=PlayerStates[player]
-		if not st then
-			st={Scoped=false,Reloading=false,Planting=false,Defusing=false,Timers={}}
-			PlayerStates[player]=st
-		end
-		return st
-	end
-	local function PulseFlag(player,flagName,duration)
-		local st=GetState(player)
-		st[flagName]=true
-		local token=(st.Timers[flagName] or 0)+1
-		st.Timers[flagName]=token
-		task.delay(duration,function()
-			local cur=PlayerStates[player]
-			if cur and cur.Timers[flagName]==token then
-				cur[flagName]=false
-			end
-		end)
-	end
-	local EquipmentEvent=ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ServerUpdateEvents"):WaitForChild("EquipmentFrameworkEventReceive")
-	EquipmentEvent.OnClientEvent:Connect(function(player,data)
-		if typeof(player)~="Instance" or not player:IsA("Player") then return end
-		if typeof(data)~="table" then return end
-		local action=data[1]
-		local st=GetState(player)
-		if action=="Scope" then
-			local v=data[3]
-			st.Scoped=(v==true) or (type(v)=="number" and v>0)
-		elseif action=="Reload" then
-			st.Scoped=false
-			PulseFlag(player,"Reloading",2.2)
-		elseif action=="Plant" or action=="ButtonPress" then
-			st.Planting=true
-			st.Defusing=false
-		elseif action=="Defuse" then
-			st.Defusing=true
-			st.Planting=false
-		end
-	end)
-	Players.PlayerRemoving:Connect(function(player)
-		PlayerStates[player]=nil
-	end)
-	for _,flagName in ipairs(PlaceFlags) do
-		ESP:AddFlag(flagName,function(player)
-			local st=PlayerStates[player]
-			return st and st[flagName]==true
-		end)
-	end
+if game.PlaceId == 13197060622 then
+    local PlaceFlags = {"Scoped", "Reloading", "Planting", "Defusing"}
+    local Players = game:GetService("Players")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local PlayerStates = {}
+    local function GetState(player)
+        local st = PlayerStates[player]
+        if not st then
+            st = {Scoped = false, Reloading = false, Planting = false, Defusing = false, Timers = {}}
+            PlayerStates[player] = st
+        end
+        return st
+    end
+    local function PulseFlag(player, flagName, duration)
+        local st = GetState(player)
+        st[flagName] = true
+        local token = (st.Timers[flagName] or 0) + 1
+        st.Timers[flagName] = token
+        task.delay(duration, function()
+            local cur = PlayerStates[player]
+            if cur and cur.Timers[flagName] == token then
+                cur[flagName] = false
+            end
+        end)
+    end
+    local EquipmentEvent = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ServerUpdateEvents"):WaitForChild("EquipmentFrameworkEventReceive")
+    EquipmentEvent.OnClientEvent:Connect(function(player, data)
+        if typeof(player) ~= "Instance" or not player:IsA("Player") then return end
+        if typeof(data) ~= "table" then return end
+        local action = data[1]
+        local st = GetState(player)
+        if action == "Scope" then
+            local v = data[3]
+            st.Scoped = (v == true) or (type(v) == "number" and v > 0)
+        elseif action == "Reload" then
+            st.Scoped = false
+            PulseFlag(player, "Reloading", 2.2)
+        elseif action == "Plant" or action == "ButtonPress" then
+            st.Planting = true
+            st.Defusing = false
+        elseif action == "Defuse" then
+            st.Defusing = true
+            st.Planting = false
+        end
+    end)
+    Players.PlayerRemoving:Connect(function(player)
+        PlayerStates[player] = nil
+    end)
+    for _, flagName in ipairs(PlaceFlags) do
+        ESP:AddFlag(flagName, function(player)
+            local st = PlayerStates[player]
+            return st and st[flagName] == true
+        end)
+    end
 end
 
 right:preview({ name = "Preview" })

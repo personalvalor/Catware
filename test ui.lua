@@ -1,4 +1,4 @@
-print('2')
+print('1')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -2907,6 +2907,7 @@ function Column:preview(o)
     local shaderLabel = new("ImageLabel", {
         Parent = area, Size = dim2(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 1, Visible = false,
     })
+    pcall(function() shaderLabel.ResampleMode = Enum.ResamplerMode.Default end)
 
     local flatOn = nil
     local function setFlat(on)
@@ -3463,9 +3464,10 @@ function Column:preview(o)
     end
 
     local PREVIEW_UV = 0.4
+    local PATTERN_RES = 60
     local P = {
         c1r = 0, c1g = 0, c1b = 0, c2r = 0, c2g = 0, c2b = 0, c3r = 0, c3g = 0, c3b = 0,
-        gr = 0, gg = 0, gb = 0, cc = 3, br = 1, ct = 1, sc = 3, aspect = 1, res = 300,
+        gr = 0, gg = 0, gb = 0, cc = 3, br = 1, ct = 1, sc = 3, aspect = 1, res = PATTERN_RES,
     }
 
     local function fillParams(c1, c2, c3, cc, br, ct, sc, aspect, res)
@@ -3575,12 +3577,20 @@ function Column:preview(o)
         return (r ^ P.ct) * P.br, (gg ^ P.ct) * P.br, (b ^ P.ct) * P.br
     end
 
-    local CELL = 3
-    local shaderImg, shaderBuf, mask
-    local IW, IH = 0, 0
+    local SS = 2
+    local CELL = 2
+    local GW = 36
+    local shaderImg, shaderBuf, maskBuf
+    local IW, IH, MW, MH, GH = 0, 0, 0, 0, 0
     local canvasFail = false
     local lastDraw = 0
+    local drawCost = 0
     local mx0, my0, mx1, my1 = 0, 0, 0, 0
+    local colI, colF = {}, {}
+    local gR, gG, gB = {}, {}, {}
+    local rowR, rowG, rowB = {}, {}, {}
+    local CNT2 = { [0] = 0, [1] = 1, [256] = 1, [257] = 2 }
+    local ALPHA = { [0] = 0, 64, 128, 191, 255 }
     local SGX = { -1, 1, -1, 1, -1, 1, -1, 1 }
     local SGY = { -1, -1, 1, 1, -1, -1, 1, 1 }
     local SGZ = { -1, -1, -1, -1, 1, 1, 1, 1 }
@@ -3608,9 +3618,18 @@ function Column:preview(o)
             return false
         end
         IW, IH = nw, nh
+        MW, MH = nw * SS, nh * SS
         shaderImg = img
         shaderBuf = buffer.create(nw * nh * 4)
-        mask = table.create(nw * nh, 0)
+        maskBuf = buffer.create(MW * MH)
+        GH = mmax(6, mfloor(GW * nh / nw + 0.5))
+        for ix = 0, nw - 1 do
+            local u = (ix + 0.5) / nw * (GW - 1)
+            local i0 = mfloor(u)
+            if i0 > GW - 2 then i0 = GW - 2 end
+            colI[ix + 1] = i0 + 1
+            colF[ix + 1] = u - i0
+        end
         return true
     end
 
@@ -3653,7 +3672,7 @@ function Column:preview(o)
             if y > maxY then maxY = y end
         end
         local y0 = mmax(0, math.ceil(minY - 0.5))
-        local y1 = mmin(IH - 1, mfloor(maxY - 0.5))
+        local y1 = mmin(MH - 1, mfloor(maxY - 0.5))
         for y = y0, y1 do
             local cy = y + 0.5
             local xa, xb = math.huge, -math.huge
@@ -3668,10 +3687,9 @@ function Column:preview(o)
             end
             if xa <= xb then
                 local x0 = mmax(0, math.ceil(xa - 0.5))
-                local x1 = mmin(IW - 1, mfloor(xb - 0.5))
-                local row = y * IW + 1
-                for x = x0, x1 do mask[row + x] = 1 end
+                local x1 = mmin(MW - 1, mfloor(xb - 0.5))
                 if x0 <= x1 then
+                    buffer.fill(maskBuf, y * MW + x0, 1, x1 - x0 + 1)
                     if x0 < mx0 then mx0 = x0 end
                     if x1 > mx1 then mx1 = x1 end
                     if y < my0 then my0 = y end
@@ -3683,17 +3701,16 @@ function Column:preview(o)
 
     local function fillEllipse(cx, cy, rx, ry)
         local y0 = mmax(0, math.ceil(cy - ry - 0.5))
-        local y1 = mmin(IH - 1, mfloor(cy + ry - 0.5))
+        local y1 = mmin(MH - 1, mfloor(cy + ry - 0.5))
         for y = y0, y1 do
             local dy = (y + 0.5 - cy) / ry
             local k = 1 - dy * dy
             if k > 0 then
                 local dx = rx * math.sqrt(k)
                 local x0 = mmax(0, math.ceil(cx - dx - 0.5))
-                local x1 = mmin(IW - 1, mfloor(cx + dx - 0.5))
+                local x1 = mmin(MW - 1, mfloor(cx + dx - 0.5))
                 if x0 <= x1 then
-                    local row = y * IW + 1
-                    for x = x0, x1 do mask[row + x] = 1 end
+                    buffer.fill(maskBuf, y * MW + x0, 1, x1 - x0 + 1)
                     if x0 < mx0 then mx0 = x0 end
                     if x1 > mx1 then mx1 = x1 end
                     if y < my0 then my0 = y end
@@ -3719,10 +3736,10 @@ function Column:preview(o)
         local rec = current
         if not rec.maskParts then rec.maskParts = collectMaskParts(rec.model) end
 
-        for i = 1, IW * IH do mask[i] = 0 end
-        mx0, my0, mx1, my1 = IW, IH, -1, -1
+        buffer.fill(maskBuf, 0, 0)
+        mx0, my0, mx1, my1 = MW, MH, -1, -1
 
-        local kx, ky = IW / w, IH / h
+        local kx, ky = MW / w, MH / h
         for _, part in ipairs(rec.maskParts) do
             if part.Parent then
                 local cf, hs = part.CFrame, part.Size * 0.5
@@ -3761,17 +3778,51 @@ function Column:preview(o)
         buffer.fill(shaderBuf, 0, 0)
 
         if mx1 >= mx0 then
-            for y = my0, my1 do
-                local row = y * IW
-                for x = mx0, mx1 do
-                    local i = row + x + 1
-                    if mask[i] == 1 then
-                        local r, g, b = evalPix(style, ((x + 0.5) / IW) * PREVIEW_UV, ((y + 0.5) / IH) * PREVIEW_UV, t)
-                        local o = (i - 1) * 4
-                        buffer.writeu8(shaderBuf, o, mfloor(sat(r) * 255 + 0.5))
-                        buffer.writeu8(shaderBuf, o + 1, mfloor(sat(g) * 255 + 0.5))
-                        buffer.writeu8(shaderBuf, o + 2, mfloor(sat(b) * 255 + 0.5))
-                        buffer.writeu8(shaderBuf, o + 3, 255)
+            local gwm, ghm = GW - 1, GH - 1
+            for j = 0, ghm do
+                local uy = j / ghm * PREVIEW_UV
+                local base = j * GW
+                for i = 0, gwm do
+                    local r, g, b = evalPix(style, i / gwm * PREVIEW_UV, uy, t)
+                    local k = base + i + 1
+                    gR[k], gG[k], gB[k] = sat(r) * 255, sat(g) * 255, sat(b) * 255
+                end
+            end
+
+            local ix0 = mmax(0, mfloor(mx0 / SS))
+            local ix1 = mmin(IW - 1, mfloor(mx1 / SS))
+            local iy0 = mmax(0, mfloor(my0 / SS))
+            local iy1 = mmin(IH - 1, mfloor(my1 / SS))
+
+            for iy = iy0, iy1 do
+                local v = (iy + 0.5) / IH * ghm
+                local j = mfloor(v)
+                if j > ghm - 1 then j = ghm - 1 end
+                local fy = v - j
+                local b0 = j * GW
+                local b1 = b0 + GW
+                for i = 1, GW do
+                    local a0, a1 = b0 + i, b1 + i
+                    local r0, g0, bb0 = gR[a0], gG[a0], gB[a0]
+                    rowR[i] = r0 + (gR[a1] - r0) * fy
+                    rowG[i] = g0 + (gG[a1] - g0) * fy
+                    rowB[i] = bb0 + (gB[a1] - bb0) * fy
+                end
+
+                local mrow0 = iy * SS * MW
+                local mrow1 = mrow0 + MW
+                local orow = iy * IW
+                for ix = ix0, ix1 do
+                    local mo = ix * SS
+                    local cnt = CNT2[buffer.readu16(maskBuf, mrow0 + mo)] + CNT2[buffer.readu16(maskBuf, mrow1 + mo)]
+                    if cnt > 0 then
+                        local i0 = colI[ix + 1]
+                        local f = colF[ix + 1]
+                        local r1, g1, b1 = rowR[i0], rowG[i0], rowB[i0]
+                        local r = r1 + (rowR[i0 + 1] - r1) * f
+                        local g = g1 + (rowG[i0 + 1] - g1) * f
+                        local b = b1 + (rowB[i0 + 1] - b1) * f
+                        buffer.writeu32(shaderBuf, (orow + ix) * 4, mfloor(r) + mfloor(g) * 256 + mfloor(b) * 65536 + ALPHA[cnt] * 16777216)
                     end
                 end
             end
@@ -3873,6 +3924,7 @@ function Column:preview(o)
         end
         rec.skin = collectSkin(rec.model)
         rec.skinHidden = false
+        rec.isLocal = assetId == nil
         records[name] = rec
         return rec
     end
@@ -4073,7 +4125,8 @@ function Column:preview(o)
         local tintFn, shellMode, sFillC, sGlowC, sFillOp, sGlowOp = nil, nil, nil, nil, 0, 0
         local shaderOn = false
         local shStyle, shT = 0, 0
-        if on("chams") then
+        local chamsOn = on("chams") and current.isLocal == true
+        if chamsOn then
             local cType = str("chams_type", "Shader")
             local cc = floor(num("chams_colors", 3) + 0.5)
             local c1 = col("chams_c1", rgb(12, 120, 110))
@@ -4089,7 +4142,7 @@ function Column:preview(o)
                 local design = designs and designs[str("chams_design", "Neon")]
                 shStyle = design and design.Style or 0
                 shT = os.clock() * num("chams_speed", 1)
-                fillParams(c1, c2, c3, cc, num("chams_brightness", 1.1), num("chams_contrast", 1), num("chams_scale", 3), w / h, h)
+                fillParams(c1, c2, c3, cc, num("chams_brightness", 1.1), num("chams_contrast", 1), num("chams_scale", 3), w / h, PATTERN_RES)
                 shaderOn = true
                 tintFn = function(part)
                     local sp = projectPoint(part.Position, camCF, tanHalf, w, h)
@@ -4114,9 +4167,13 @@ function Column:preview(o)
             setFlat(false)
             viewport.Visible = false
             local now = os.clock()
-            if now - lastDraw >= 1 / 40 or not shaderLabel.Visible then
-                lastDraw = now
+            local interval = mmin(1 / 20, mmax(1 / 60, drawCost * 2.5))
+            if not shaderLabel.Visible or now - lastDraw >= interval then
+                local t0 = os.clock()
                 drawShader(shStyle, shT, camCF, tanHalf, w, h)
+                local t1 = os.clock()
+                drawCost = drawCost * 0.8 + (t1 - t0) * 0.2
+                lastDraw = t1
             end
             shaderLabel.Visible = not canvasFail
             if canvasFail then viewport.Visible = true end

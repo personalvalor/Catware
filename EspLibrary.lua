@@ -119,9 +119,9 @@ espModule.Settings = {
     MaxDistance = 1200,
     BoxMode = "Dynamic",
     BoxSmoothing = 0,
-    TextFont = "Tahoma Modern Bold",
-    FlagsFont = "Tahoma Modern Bold",
-    HealthFont = "Tahoma Modern Bold",
+    TextFont = "Tahoma Modern",
+    FlagsFont = "Tahoma Modern",
+    HealthFont = "Tahoma Modern",
     TextGradientAnimated = true,
     Enemy = entitySettings({
         key = 0, design = "Neon",

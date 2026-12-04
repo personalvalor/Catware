@@ -1,9 +1,12 @@
-local cloneref = cloneref or function(o) return o end
+print('2')
+
+local cloneref = cloneref or function(object) return object end
 
 local Players = cloneref(game:GetService("Players"))
 local RunService = cloneref(game:GetService("RunService"))
 local UserInputService = cloneref(game:GetService("UserInputService"))
 local HttpService = cloneref(game:GetService("HttpService"))
+local TextService = cloneref(game:GetService("TextService"))
 local LocalPlayer = Players.LocalPlayer
 
 local rgb = Color3.fromRGB
@@ -15,6 +18,8 @@ local huge = math.huge
 local sqrt = math.sqrt
 local abs = math.abs
 local deg = math.deg
+local rad = math.rad
+local tan = math.tan
 local atan2 = math.atan2
 local newInstance = Instance.new
 local fromOffset = UDim2.fromOffset
@@ -33,6 +38,9 @@ local tostring = tostring
 local envTable = (typeof(getgenv) == "function" and getgenv()) or _G
 
 local espModule = {}
+
+local PLACE_ATTRIBUTE_TEAMS = 72920620366355
+local PLACE_BONE_HITBOXES = 107950040366711
 
 local KEY_COLORS = {
     [0] = rgb(255, 0, 255),
@@ -67,49 +75,52 @@ local CHAMS_DESIGNS = {
     Solid = { Style = 13, Brightness = 1.05, Contrast = 1.0, Bloom = 0.3, BloomSpread = 2.5, Speed = 0.6, Scale = 2.0 },
 }
 
-local CHAMS_DESIGN_NAMES = {"Neon", "Matrix", "Frost", "Lava", "Cyber", "Aurora", "Plasma", "Galaxy", "Pulse", "Ripple", "Stripes", "Gradient", "Waves", "Solid"}
+local CHAMS_DESIGN_NAMES = { "Neon", "Matrix", "Frost", "Lava", "Cyber", "Aurora", "Plasma", "Galaxy", "Pulse", "Ripple", "Stripes", "Gradient", "Waves", "Solid" }
 
 local function chamsFromDesign(name, into)
-    local d = CHAMS_DESIGNS[name] or CHAMS_DESIGNS.Neon
+    local design = CHAMS_DESIGNS[name] or CHAMS_DESIGNS.Neon
     into = into or {}
     into.Design = CHAMS_DESIGNS[name] and name or "Neon"
-    into.Brightness = d.Brightness
-    into.Contrast = d.Contrast
-    into.Bloom = d.Bloom
-    into.BloomSpread = d.BloomSpread
-    into.Speed = d.Speed
-    into.Scale = d.Scale
+    into.Brightness = design.Brightness
+    into.Contrast = design.Contrast
+    into.Bloom = design.Bloom
+    into.BloomSpread = design.BloomSpread
+    into.Speed = design.Speed
+    into.Scale = design.Scale
     return into
 end
 
-local function entitySettings(p)
-    local armor = p.armor or ARMOR_DEFAULT
+local function entitySettings(preset)
+    local armor = preset.armor or ARMOR_DEFAULT
     return {
         Enabled = false,
-        BoxEnabled = false, BoxType = "Corner", Thickness = 1, LineColor = p.main,
+        BoxEnabled = false, BoxType = "Corner", Thickness = 1, LineColor = preset.main,
         BoxGlow = false,
-        BoxFill = false, BoxFillColor1 = p.fill1, BoxFillColor2 = p.fill2, BoxFillTransparency = 0.7,
+        BoxFill = false, BoxFillColor1 = preset.fill1, BoxFillColor2 = preset.fill2, BoxFillTransparency = 0.7,
         BoxFillRotation = 0, BoxFillSpeed = 2,
-        Chams = false, ChamsKey = p.key, ChamsType = "Adornment",
+        Chams = false, ChamsKey = preset.key, ChamsType = "Adornment",
         AdornmentTransparency = 0.55, AdornmentGlowTransparency = 0.78,
-        ChamsSettings = chamsFromDesign(p.design, {
-            Color1 = p.c1 or rgb(12, 120, 110),
-            Color2 = p.c2 or rgb(48, 220, 245),
-            Color3 = p.c3 or rgb(195, 85, 235),
-            ColorCount = 3
+        ChamsSettings = chamsFromDesign(preset.design, {
+            Color1 = preset.c1 or rgb(12, 120, 110),
+            Color2 = preset.c2 or rgb(48, 220, 245),
+            Color3 = preset.c3 or rgb(195, 85, 235),
+            ColorCount = 3,
         }),
-        Names = false, NameType = "Display", NameColor = p.text1, NameColor2 = p.text2, NamePos = "Top",
-        Distance = false, DistanceColor = p.text1, DistanceColor2 = p.text2, DistancePos = "Right",
-        Tool = false, ToolColor = p.text1, ToolColor2 = p.text2, ToolPos = "Bottom",
-        Flags = false, SelectedFlags = {"Walking", "Jumping", "Swimming", "Dih"},
+        Names = false, NameType = "Display", NameColor = preset.text1, NameColor2 = preset.text2, NamePos = "Top",
+        Distance = false, DistanceColor = preset.text1, DistanceColor2 = preset.text2, DistancePos = "Right",
+        Tool = false, ToolColor = preset.text1, ToolColor2 = preset.text2, ToolPos = "Bottom",
+        Flags = false, SelectedFlags = { "Walking", "Jumping", "Swimming", "Dih" },
         FlagColor1 = rgb(255, 255, 255), FlagColor2 = rgb(200, 200, 200), FlagsPos = "Right",
         HealthBar = false, HealthText = false, HealthBarPos = "Left",
-        HealthHigh = p.health[1], HealthMid = p.health[2], HealthLow = p.health[3],
+        HealthBarThickness = 0.5, HealthBarOutline = 0.8,
+        HealthHigh = preset.health[1], HealthMid = preset.health[2], HealthLow = preset.health[3],
         ArmorBar = false, ArmorBarPos = "Left",
+        ArmorBarThickness = 0.5, ArmorBarOutline = 0.8,
         ArmorHigh = armor[1], ArmorMid = armor[2], ArmorLow = armor[3],
+        BarGap = 2,
         HeadDot = false, HeadDotColor = rgb(255, 255, 255), HeadDotSize = 20, HeadDotOutlineThickness = 1,
-        Skeleton = false, SkeletonThickness = 1, SkeletonMaxDistance = 400, SkeletonColor = p.main, SkeletonColor2 = p.skel2,
-        Tracers = false, TracerThickness = 1, TracerOrigin = "Bottom", TracerColor = p.main,
+        Skeleton = false, SkeletonThickness = 1, SkeletonMaxDistance = 400, SkeletonColor = preset.main, SkeletonColor2 = preset.skel2,
+        Tracers = false, TracerThickness = 1, TracerOrigin = "Bottom", TracerColor = preset.main,
         TextSize = 12,
     }
 end
@@ -128,24 +139,24 @@ espModule.Settings = {
         c1 = rgb(255, 80, 80), c2 = rgb(255, 40, 40), c3 = rgb(200, 0, 0),
         main = rgb(255, 80, 80), fill1 = rgb(255, 80, 80), fill2 = rgb(255, 40, 40), skel2 = rgb(200, 200, 200),
         text1 = rgb(255, 255, 255), text2 = rgb(200, 200, 200),
-        health = {rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40)},
-        armor = {rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170)},
+        health = { rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40) },
+        armor = { rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170) },
     }),
     Teammate = entitySettings({
         key = 1, design = "Frost",
         c1 = rgb(0, 180, 255), c2 = rgb(0, 100, 200), c3 = rgb(0, 50, 100),
         main = rgb(0, 180, 255), fill1 = rgb(0, 180, 255), fill2 = rgb(0, 100, 200), skel2 = rgb(100, 150, 200),
         text1 = rgb(180, 230, 255), text2 = rgb(100, 150, 200),
-        health = {rgb(0, 200, 255), rgb(100, 200, 255), rgb(30, 80, 140)},
-        armor = {rgb(200, 140, 255), rgb(160, 100, 230), rgb(100, 60, 170)},
+        health = { rgb(0, 200, 255), rgb(100, 200, 255), rgb(30, 80, 140) },
+        armor = { rgb(200, 140, 255), rgb(160, 100, 230), rgb(100, 60, 170) },
     }),
     AI = entitySettings({
         key = 2, design = "Lava",
         c1 = rgb(255, 200, 50), c2 = rgb(255, 150, 0), c3 = rgb(255, 100, 0),
         main = rgb(255, 200, 50), fill1 = rgb(255, 200, 50), fill2 = rgb(255, 150, 0), skel2 = rgb(200, 150, 50),
         text1 = rgb(255, 255, 255), text2 = rgb(200, 200, 200),
-        health = {rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40)},
-        armor = {rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170)},
+        health = { rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40) },
+        armor = { rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170) },
     }),
     Items = {
         Enabled = false, MaxDistance = 200, TextSize = 12,
@@ -156,6 +167,7 @@ espModule.Settings = {
 
 espModule.Fonts = {}
 espModule.FontNames = {}
+espModule.FontStatus = {}
 espModule.FontsReady = false
 espModule.CustomFlags = {}
 espModule.CustomAIs = {}
@@ -170,25 +182,49 @@ espModule.KeyColors = KEY_COLORS
 local registryListeners = {}
 local fontListeners = {}
 
-local function fireRegistry()
-    for _, fn in ipairs(registryListeners) do task.spawn(fn) end
-end
+local debugEnabled = false
+local logLines = {}
+local LOG_LIMIT = 200
 
-function espModule.OnRegistryChanged(fn)
-    registryListeners[#registryListeners + 1] = fn
-end
-
-function espModule.OnFontsReady(fn)
-    if espModule.FontsReady then
-        task.spawn(fn)
-    else
-        fontListeners[#fontListeners + 1] = fn
+local function log(level, message)
+    local line = "[Catware][" .. level .. "] " .. message
+    logLines[#logLines + 1] = line
+    if #logLines > LOG_LIMIT then table.remove(logLines, 1) end
+    if level == "ERROR" or level == "WARN" then
+        warn(line)
+    elseif debugEnabled then
+        print(line)
     end
 end
 
-local function sortedKeys(tbl)
+function espModule:SetDebug(enabled)
+    debugEnabled = enabled ~= false
+    log("INFO", "debug output " .. (debugEnabled and "on" or "off"))
+end
+
+function espModule:GetLog()
+    return table.clone(logLines)
+end
+
+local function fireRegistry()
+    for _, callback in ipairs(registryListeners) do task.spawn(callback) end
+end
+
+function espModule.OnRegistryChanged(callback)
+    registryListeners[#registryListeners + 1] = callback
+end
+
+function espModule.OnFontsReady(callback)
+    if espModule.FontsReady then
+        task.spawn(callback)
+    else
+        fontListeners[#fontListeners + 1] = callback
+    end
+end
+
+local function sortedKeys(source)
     local out = {}
-    for key in pairs(tbl) do out[#out + 1] = key end
+    for key in pairs(source) do out[#out + 1] = key end
     table.sort(out)
     return out
 end
@@ -197,7 +233,7 @@ function espModule.GetAINames() return sortedKeys(espModule.CustomAIs) end
 function espModule.GetItemNames() return sortedKeys(espModule.CustomItems) end
 
 function espModule.GetFlagNames()
-    local out = {"Walking", "Jumping", "Swimming"}
+    local out = { "Walking", "Jumping", "Swimming" }
     for _, name in ipairs(sortedKeys(espModule.CustomFlags)) do out[#out + 1] = name end
     return out
 end
@@ -205,20 +241,20 @@ end
 function espModule.GetChamsDesignNames() return CHAMS_DESIGN_NAMES end
 function espModule.GetChamsPresetNames() return CHAMS_DESIGN_NAMES end
 
-function espModule:AddDesign(name, d)
-    if type(name) ~= "string" or name == "" or type(d) ~= "table" then return false end
-    local style = clamp(floor((tonumber(d.Style) or 0) + 0.5), 0, 13)
+function espModule:AddDesign(name, design)
+    if type(name) ~= "string" or name == "" or type(design) ~= "table" then return false end
+    local style = clamp(floor((tonumber(design.Style) or 0) + 0.5), 0, 13)
     if not CHAMS_DESIGNS[name] then
         CHAMS_DESIGN_NAMES[#CHAMS_DESIGN_NAMES + 1] = name
     end
     CHAMS_DESIGNS[name] = {
         Style = style,
-        Brightness = tonumber(d.Brightness) or 1.1,
-        Contrast = tonumber(d.Contrast) or 1.0,
-        Bloom = tonumber(d.Bloom) or 0.4,
-        BloomSpread = tonumber(d.BloomSpread) or 3.0,
-        Speed = tonumber(d.Speed) or 1.0,
-        Scale = tonumber(d.Scale) or 3.0,
+        Brightness = tonumber(design.Brightness) or 1.1,
+        Contrast = tonumber(design.Contrast) or 1.0,
+        Bloom = tonumber(design.Bloom) or 0.4,
+        BloomSpread = tonumber(design.BloomSpread) or 3.0,
+        Speed = tonumber(design.Speed) or 1.0,
+        Scale = tonumber(design.Scale) or 3.0,
     }
     return true
 end
@@ -227,21 +263,21 @@ function espModule:LoadDesigns(source)
     if type(source) ~= "string" or source == "" then return false, "empty source" end
     local code = source
     if source:match("^https?://") then
-        local ok, res = pcall(function() return game:HttpGet(source) end)
-        if not ok or type(res) ~= "string" then return false, "download failed" end
-        code = res
+        local ok, response = pcall(function() return game:HttpGet(source) end)
+        if not ok or type(response) ~= "string" then return false, "download failed" end
+        code = response
     end
-    local fn, err = loadstring(code)
-    if not fn then return false, tostring(err) end
-    local ok, res = pcall(fn)
-    if not ok then return false, tostring(res) end
-    if type(res) ~= "table" then return false, "script must return a table" end
+    local chunk, compileError = loadstring(code)
+    if not chunk then return false, tostring(compileError) end
+    local ok, result = pcall(chunk)
+    if not ok then return false, tostring(result) end
+    if type(result) ~= "table" then return false, "script must return a table" end
 
     local count = 0
-    for key, d in pairs(res) do
+    for key, design in pairs(result) do
         local name = key
-        if type(key) == "number" and type(d) == "table" then name = d.Name end
-        if type(name) == "string" and self:AddDesign(name, d) then count += 1 end
+        if type(key) == "number" and type(design) == "table" then name = design.Name end
+        if type(name) == "string" and self:AddDesign(name, design) then count += 1 end
     end
     if count == 0 then return false, "no designs found" end
     fireRegistry()
@@ -250,15 +286,15 @@ end
 
 function espModule:SetChamsDesign(name, target)
     if not CHAMS_DESIGNS[name] then return false end
-    local s = self.Settings
-    local groups = {s.Enemy, s.Teammate, s.AI}
+    local settings = self.Settings
+    local groups = { settings.Enemy, settings.Teammate, settings.AI }
     if type(target) == "string" then
-        groups = {s[target]}
+        groups = { settings[target] }
     elseif type(target) == "table" then
-        groups = {target}
+        groups = { target }
     end
-    for _, g in ipairs(groups) do
-        if g and g.ChamsSettings then chamsFromDesign(name, g.ChamsSettings) end
+    for _, group in ipairs(groups) do
+        if group and group.ChamsSettings then chamsFromDesign(name, group.ChamsSettings) end
     end
     return true
 end
@@ -267,8 +303,8 @@ function espModule:SetChamsPreset(name, target)
     return self:SetChamsDesign(name, target)
 end
 
-function espModule:AddFlag(name, func)
-    self.CustomFlags[name] = { Func = func }
+function espModule:AddFlag(name, callback)
+    self.CustomFlags[name] = { Func = callback }
     fireRegistry()
 end
 
@@ -288,13 +324,15 @@ function espModule:AddEntity(name, source, options)
     return self:AddAI(name, source, options)
 end
 
+local RESERVED_ITEM_KEYS = {
+    Enabled = true, MaxDistance = true, TextSize = true, ShowNames = true,
+    ShowDistance = true, ShowContents = true, Chams = true, ChamsFillTransparency = true,
+}
+
 function espModule:AddItem(name, source, options)
     local items = self.Settings.Items
     if type(name) ~= "string" or name == "" or source == nil then return nil end
-    if name == "Enabled" or name == "MaxDistance" or name == "TextSize" or name == "ShowNames"
-        or name == "ShowDistance" or name == "ShowContents" or name == "Chams" or name == "ChamsFillTransparency" then
-        return nil
-    end
+    if RESERVED_ITEM_KEYS[name] then return nil end
     options = options or {}
     if type(items[name]) ~= "table" then
         items[name] = { Enabled = options.Enabled == true, Color = options.Color or rgb(255, 255, 255) }
@@ -306,182 +344,353 @@ function espModule:AddItem(name, source, options)
     return name
 end
 
+local FONT_DIR = "catware_fonts"
+local FONT_URL = "https://raw.githubusercontent.com/personalvalor/Catware/refs/heads/main/fonts/"
+local FONT_HEADERS = { "\0\1\0\0", "true", "OTTO", "ttcf" }
+local FONT_WORKERS = 4
+local FONT_MAX_ATTEMPTS = 3
+local FONT_RETRY_DELAY = 20
+local PROBE_TEXT = "Catware ESP 0123456789 WMwm"
+local EXECUTOR_FUNCTIONS = { "writefile", "readfile", "isfile", "isfolder", "makefolder", "getcustomasset" }
+
 local fontFiles = {
-    {"Tahoma", "Tahoma.ttf"}, {"Tahoma Bold", "tahoma_bold.ttf"},
-    {"Tahoma Modern Bold", "Tahoma-Modern-Bold.ttf"}, {"Tahoma Modern", "Tahoma-Modern.ttf"},
-    {"Comfortaa", "Comfortaa-Regular.ttf"}, {"HankenGrotesk", "HankenGrotesk-SemiBold.ttf"},
-    {"Inter Medium", "Inter_28pt-Medium.ttf"}, {"Inter SemiBold", "Inter_28pt-SemiBold.ttf"},
-    {"Light Modern", "Light Modern.ttf"}, {"Minecraftia", "Minecraftia-Regular.ttf"},
-    {"ProggyClean", "ProggyClean.ttf"}, {"ProggyTiny", "ProggyTiny.ttf"},
-    {"Rubik", "Rubik-Regular.ttf"}, {"Verdana", "Verdana-Font.ttf"},
-    {"Tahoma 8px", "fs-tahoma-8px.ttf"}, {"Open Sans PX", "open-sans-px.ttf"},
-    {"Smallest Pixel-7", "smallest_pixel-7.ttf"},
-    {"Gojiberry Quibble", "GojiberryQuibbleFreeRegular-7OldK.ttf"},
+    { "Tahoma", "Tahoma.ttf" }, { "Tahoma Bold", "tahoma_bold.ttf" },
+    { "Tahoma Modern Bold", "Tahoma-Modern-Bold.ttf" }, { "Tahoma Modern", "Tahoma-Modern.ttf" },
+    { "Comfortaa", "Comfortaa-Regular.ttf" }, { "HankenGrotesk", "HankenGrotesk-SemiBold.ttf" },
+    { "Inter Medium", "Inter_28pt-Medium.ttf" }, { "Inter SemiBold", "Inter_28pt-SemiBold.ttf" },
+    { "Light Modern", "Light Modern.ttf" }, { "Minecraftia", "Minecraftia-Regular.ttf" },
+    { "ProggyClean", "ProggyClean.ttf" }, { "ProggyTiny", "ProggyTiny.ttf" },
+    { "Rubik", "Rubik-Regular.ttf" }, { "Verdana", "Verdana-Font.ttf" },
+    { "Tahoma 8px", "fs-tahoma-8px.ttf" }, { "Open Sans PX", "open-sans-px.ttf" },
+    { "Smallest Pixel-7", "smallest_pixel-7.ttf" },
+    { "Gojiberry Quibble", "GojiberryQuibbleFreeRegular-7OldK.ttf" },
 }
 
+local fontFileMap = {}
 for _, entry in ipairs(fontFiles) do
     espModule.FontNames[#espModule.FontNames + 1] = entry[1]
+    fontFileMap[entry[1]] = entry[2]
 end
 
 local fallbackFont = Font.new("rbxasset://fonts/families/GothamSSm.json")
-
-local fontFileMap = {}
-for _, entry in ipairs(fontFiles) do fontFileMap[entry[1]] = entry[2] end
-
 local fontPending, fontFailAt = {}, {}
 
-local function fsReady()
-    return typeof(writefile) == "function"
-        and typeof(isfile) == "function"
-        and typeof(getcustomasset) == "function"
+local function fontStatus(name)
+    local status = espModule.FontStatus[name]
+    if not status then
+        status = { state = "idle", stage = "-", reason = "", attempts = 0, bytes = 0, width = 0 }
+        espModule.FontStatus[name] = status
+    end
+    return status
 end
 
-local function loadOneFont(name)
-    if espModule.Fonts[name] then return true end
-    local file = fontFileMap[name]
-    if not file or fontPending[name] or not fsReady() then return false end
-    fontPending[name] = true
-    local ok, font = pcall(function()
-        local path = "catware_fonts/" .. file
-        if not isfile(path) then
-            local url = "https://raw.githubusercontent.com/personalvalor/Catware/refs/heads/main/fonts/" .. (file:gsub(" ", "%%20"))
-            local data = game:HttpGet(url)
-            if type(data) ~= "string" or #data < 100 then
-                error("font download failed")
-            end
-            writefile(path, data)
-        end
-        local jsonPath = "catware_fonts/" .. (name:gsub("%s", "_")) .. ".json"
-        writefile(jsonPath, HttpService:JSONEncode({
-            name = name,
-            faces = {{
-                name = "Regular",
-                weight = 400,
-                style = "normal",
-                assetId = getcustomasset(path),
-            }},
-        }))
-        return Font.new(getcustomasset(jsonPath), Enum.FontWeight.Regular, Enum.FontStyle.Normal)
-    end)
-    fontPending[name] = nil
-    if ok and font then
-        espModule.Fonts[name] = font
-        return true
+local function hasFunction(name)
+    return typeof(envTable[name]) == "function"
+end
+
+local function fsReady()
+    return hasFunction("writefile") and hasFunction("isfile") and hasFunction("getcustomasset")
+end
+
+local function httpGetAvailable()
+    local ok, result = pcall(function() return typeof(game.HttpGet) == "function" end)
+    return ok and result
+end
+
+local function checkFontData(data)
+    if type(data) ~= "string" then
+        return false, "response was " .. typeof(data) .. " instead of a string"
     end
+    if #data < 256 then
+        return false, ("only %d bytes received: %q"):format(#data, data:sub(1, 60))
+    end
+    if not tfind(FONT_HEADERS, data:sub(1, 4)) then
+        local preview = (data:sub(1, 60):gsub("[^%g ]", "."))
+        return false, ("not a ttf/otf, file starts with %q"):format(preview)
+    end
+    return true
+end
+
+local function buildFont(name, status)
+    local file = fontFileMap[name]
+    local path = FONT_DIR .. "/" .. file
+
+    local needsDownload = true
+    if isfile(path) then
+        if hasFunction("readfile") then
+            local readOk, cached = pcall(readfile, path)
+            local valid, why = false, "readfile failed"
+            if readOk then valid, why = checkFontData(cached) end
+            if valid then
+                needsDownload = false
+                status.bytes = #cached
+            else
+                log("WARN", name .. ": cached file is bad (" .. tostring(why) .. "), downloading again")
+            end
+        else
+            needsDownload = false
+        end
+    end
+
+    if needsDownload then
+        local url = FONT_URL .. (file:gsub(" ", "%%20"))
+        local getOk, data = pcall(function() return game:HttpGet(url) end)
+        if not getOk then return nil, "download", data end
+        local valid, why = checkFontData(data)
+        if not valid then return nil, "validate", why end
+        local writeOk, writeError = pcall(writefile, path, data)
+        if not writeOk then return nil, "write", writeError end
+        status.bytes = #data
+    end
+
+    local assetOk, fileAsset = pcall(getcustomasset, path)
+    if not assetOk or type(fileAsset) ~= "string" or fileAsset == "" then
+        return nil, "asset", tostring(fileAsset)
+    end
+
+    local jsonPath = FONT_DIR .. "/" .. (name:gsub("%s", "_")) .. ".json"
+    local encoded = HttpService:JSONEncode({
+        name = name,
+        faces = { {
+            name = "Regular",
+            weight = 400,
+            style = "normal",
+            assetId = fileAsset,
+        } },
+    })
+    local jsonWriteOk, jsonWriteError = pcall(writefile, jsonPath, encoded)
+    if not jsonWriteOk then return nil, "family", jsonWriteError end
+
+    local familyOk, familyAsset = pcall(getcustomasset, jsonPath)
+    if not familyOk or type(familyAsset) ~= "string" or familyAsset == "" then
+        return nil, "family", tostring(familyAsset)
+    end
+
+    local fontOk, font = pcall(Font.new, familyAsset, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+    if not fontOk or not font then return nil, "font", tostring(font) end
+    return font
+end
+
+local function measureWidths(font)
+    local params = newInstance("GetTextBoundsParams")
+    params.Text = PROBE_TEXT
+    params.Size = 18
+    params.Width = 10000
+    params.Font = font
+    local custom = TextService:GetTextBoundsAsync(params)
+    params.Font = fallbackFont
+    local base = TextService:GetTextBoundsAsync(params)
+    return custom.X, base.X
+end
+
+local function markFailed(name, status, stage, reason)
+    status.state, status.stage, status.reason = "failed", stage, tostring(reason)
+    status.attempts += 1
     fontFailAt[name] = clock()
-    return false
+    log("ERROR", ("font '%s' failed at %s (attempt %d): %s"):format(name, stage, status.attempts, tostring(reason)))
+end
+
+local function verifyFont(name, font)
+    local status = fontStatus(name)
+    local ok, customWidth, baseWidth = pcall(measureWidths, font)
+    if not ok then
+        espModule.Fonts[name] = nil
+        markFailed(name, status, "render", customWidth)
+        return
+    end
+    status.width = customWidth
+    if customWidth == baseWidth then
+        status.reason = "renders at the same width as the fallback font"
+        log("WARN", name .. " measures identical to the fallback font, roblox may have rejected the file")
+    else
+        log("INFO", ("font '%s' ok (%d bytes, probe width %d)"):format(name, status.bytes, customWidth))
+    end
+end
+
+local function loadFont(name)
+    if espModule.Fonts[name] then return true end
+    if fontPending[name] or not fontFileMap[name] then return false end
+
+    fontPending[name] = true
+    local status = fontStatus(name)
+    status.state = "loading"
+
+    local ok, font, stage, reason = pcall(buildFont, name, status)
+    fontPending[name] = nil
+    if not ok then font, stage, reason = nil, "internal", font end
+
+    if not font then
+        markFailed(name, status, stage or "unknown", reason)
+        return false
+    end
+
+    espModule.Fonts[name] = font
+    status.state, status.stage, status.reason = "loaded", "done", ""
+    task.spawn(verifyFont, name, font)
+    return true
 end
 
 local function requestFont(name)
     if espModule.Fonts[name] or fontPending[name] or not fontFileMap[name] then return end
-    local failed = fontFailAt[name]
-    if failed and clock() - failed < 20 then return end
+    local status = fontStatus(name)
+    if status.attempts >= FONT_MAX_ATTEMPTS then return end
+    local failedAt = fontFailAt[name]
+    if failedAt and clock() - failedAt < FONT_RETRY_DELAY then return end
     if not fsReady() then return end
-    task.spawn(loadOneFont, name)
+    task.spawn(loadFont, name)
 end
 
 local function getFont(name)
     local fonts = espModule.Fonts
-    local f = fonts[name]
-    if f then return f end
+    local font = fonts[name]
+    if font then return font end
     requestFont(name)
     return fonts["Tahoma"] or fonts["Tahoma Modern"] or fonts["Tahoma 8px"] or fallbackFont
 end
 
 local function finishFonts()
     if not next(espModule.Fonts) then
+        log("WARN", "no custom fonts loaded, falling back to built-in fonts")
         pcall(function()
             espModule.Fonts["Tahoma"] = Font.fromEnum(Enum.Font.Code)
             espModule.Fonts["Gojiberry Quibble"] = Font.fromEnum(Enum.Font.Code)
         end)
     end
     espModule.FontsReady = true
-    for _, fn in ipairs(fontListeners) do task.spawn(fn) end
+    for _, callback in ipairs(fontListeners) do task.spawn(callback) end
     tclear(fontListeners)
+end
+
+local function missingFunctions()
+    local missing = {}
+    for _, name in ipairs(EXECUTOR_FUNCTIONS) do
+        if not hasFunction(name) then missing[#missing + 1] = name end
+    end
+    if not httpGetAvailable() then missing[#missing + 1] = "game:HttpGet" end
+    return missing
 end
 
 local function loadFonts()
     if not fsReady() then
+        log("ERROR", "executor is missing file functions: " .. table.concat(missingFunctions(), ", "))
         finishFonts()
         return
     end
+
     pcall(function()
-        if typeof(makefolder) == "function" then
-            if not (typeof(isfolder) == "function" and isfolder("catware_fonts")) then
-                makefolder("catware_fonts")
-            end
+        if hasFunction("makefolder") and not (hasFunction("isfolder") and isfolder(FONT_DIR)) then
+            makefolder(FONT_DIR)
         end
     end)
-    local s = espModule.Settings
+
+    local settings = espModule.Settings
     local order, seen = {}, {}
-    local function push(n)
-        if n and not seen[n] and fontFileMap[n] then
-            seen[n] = true
-            order[#order + 1] = n
+    local function queue(name)
+        if name and not seen[name] and fontFileMap[name] then
+            seen[name] = true
+            order[#order + 1] = name
         end
     end
-    push(s.TextFont)
-    push(s.FlagsFont)
-    push(s.HealthFont)
-    push("Tahoma")
-    push("Gojiberry Quibble")
-    for _, entry in ipairs(fontFiles) do push(entry[1]) end
-    local left = #order
-    for _, n in ipairs(order) do
-        task.spawn(function()
-            loadOneFont(n)
-            left -= 1
-            if left == 0 then finishFonts() end
-        end)
+    queue(settings.TextFont)
+    queue(settings.FlagsFont)
+    queue(settings.HealthFont)
+    queue("Tahoma")
+    queue("Gojiberry Quibble")
+    for _, entry in ipairs(fontFiles) do queue(entry[1]) end
+
+    local nextIndex, activeWorkers = 0, FONT_WORKERS
+    local function worker()
+        while true do
+            nextIndex += 1
+            local name = order[nextIndex]
+            if not name then break end
+            if not loadFont(name) then
+                task.wait(0.5)
+                loadFont(name)
+            end
+        end
+        activeWorkers -= 1
+        if activeWorkers == 0 then finishFonts() end
+    end
+    for _ = 1, FONT_WORKERS do task.spawn(worker) end
+end
+
+function espModule:RetryFonts()
+    for name, status in pairs(self.FontStatus) do
+        if status.state == "failed" then
+            status.attempts = 0
+            fontFailAt[name] = nil
+            task.spawn(loadFont, name)
+        end
     end
 end
 
-local function getTeamValue(plr)
-    if not plr then return nil end
-    local t = plr:GetAttribute("Team")
-    if t ~= nil then return t end
-    local char = plr.Character
-    if char then
-        t = char:GetAttribute("Team")
-        if t ~= nil then return t end
+function espModule:PrintFontReport()
+    local lines = {}
+    local missing = missingFunctions()
+    lines[#lines + 1] = "[Catware] font report"
+    lines[#lines + 1] = "  executor functions missing: " .. (#missing > 0 and table.concat(missing, ", ") or "none")
+    lines[#lines + 1] = "  fonts ready flag: " .. tostring(self.FontsReady)
+    for _, name in ipairs(self.FontNames) do
+        local status = fontStatus(name)
+        lines[#lines + 1] = ("  %-20s %-8s stage=%-9s tries=%d bytes=%d %s"):format(
+            name, status.state, status.stage, status.attempts, status.bytes, status.reason
+        )
     end
-    if plr.Team then return plr.Team.Name end
+    local report = table.concat(lines, "\n")
+    print(report)
+    return report
+end
+
+local function getTeamValue(player)
+    if not player then return nil end
+    local team = player:GetAttribute("Team")
+    if team ~= nil then return team end
+    local character = player.Character
+    if character then
+        team = character:GetAttribute("Team")
+        if team ~= nil then return team end
+    end
+    if player.Team then return player.Team.Name end
     return nil
 end
 
-espModule.IsTeam = function(plr)
-    if not plr or plr == LocalPlayer then return false end
-    if game.PlaceId == 72920620366355 then
-        local myTeam = getTeamValue(LocalPlayer)
-        local theirTeam = getTeamValue(plr)
-        if myTeam == nil or theirTeam == nil then return false end
-        return myTeam == theirTeam
-    end
-    if plr.Team and LocalPlayer.Team and plr.Team == LocalPlayer.Team then return true end
-    local character = plr.Character
+local function attributeTeamCheck(player)
+    local mine, theirs = getTeamValue(LocalPlayer), getTeamValue(player)
+    if mine == nil or theirs == nil then return false end
+    return mine == theirs
+end
+
+local customTeamCheck = false
+
+espModule.IsTeam = function(player)
+    if not player or player == LocalPlayer then return false end
+    if game.PlaceId == PLACE_ATTRIBUTE_TEAMS then return attributeTeamCheck(player) end
+    if player.Team and LocalPlayer.Team and player.Team == LocalPlayer.Team then return true end
+    local character = player.Character
     return character ~= nil and character:FindFirstChild("SquadBillboard") ~= nil
 end
 
-function espModule:SetTeamCheck(fn)
-    if type(fn) == "function" then self.IsTeam = fn end
+function espModule:SetTeamCheck(callback)
+    if type(callback) == "function" then
+        customTeamCheck = true
+        self.IsTeam = callback
+    end
 end
 
 task.spawn(function()
-    local ok, fn = pcall(function()
+    local ok, remoteCheck = pcall(function()
         return loadstring(game:HttpGet("https://raw.githubusercontent.com/personalvalor/Catware/refs/heads/main/TeamCheck.lua"))()
     end)
-    if ok and type(fn) == "function" then
-        local original = fn
-        espModule.IsTeam = function(plr)
-            if not plr or plr == LocalPlayer then return false end
-            if game.PlaceId == 72920620366355 then
-                local myTeam = getTeamValue(LocalPlayer)
-                local theirTeam = getTeamValue(plr)
-                if myTeam == nil or theirTeam == nil then return false end
-                return myTeam == theirTeam
-            end
-            return original(plr)
+    if customTeamCheck then return end
+    if ok and type(remoteCheck) == "function" then
+        espModule.IsTeam = function(player)
+            if not player or player == LocalPlayer then return false end
+            if game.PlaceId == PLACE_ATTRIBUTE_TEAMS then return attributeTeamCheck(player) end
+            return remoteCheck(player)
         end
+    elseif not ok then
+        log("WARN", "remote team check failed to load: " .. tostring(remoteCheck))
     end
 end)
 
@@ -500,40 +709,37 @@ local LITEMS = {}
 for i = 1, 5 do LITEMS[i] = { key = "", kind = "", side = "", slot = 0, n = 0 } end
 local SIDE_OK = { Top = true, Bottom = true, Left = true, Right = true }
 local LPAD = 2
-local lstep = 12
+local lineStep = 12
 
-local function pickSide(v, d)
-    if SIDE_OK[v] then return v end
-    return d
+local function pickSide(value, default)
+    if SIDE_OK[value] then return value end
+    return default
 end
 
 local function poolGet(key)
-    local t = LPOOL[key]
-    if not t then
-        t = {}
-        LPOOL[key] = t
+    local entry = LPOOL[key]
+    if not entry then
+        entry = {}
+        LPOOL[key] = entry
     end
-    return t
+    return entry
 end
 
-local function layBar(key, side, x, y, w, h)
+local function layBar(key, side, x, y, w, h, thick, outline, gap)
     local r = poolGet(key)
+    local advance = gap + thick + outline * 2
     if side == "Left" then
-        local gap, thick = 3, 1
-        r.x, r.y, r.w, r.h, r.vertical = x - gap - thick - LOFF.Left, y, thick, h, true
-        LOFF.Left += gap + thick
+        r.x, r.y, r.w, r.h, r.vertical = x - LOFF.Left - gap - outline - thick, y, thick, h, true
+        LOFF.Left += advance
     elseif side == "Right" then
-        local gap, thick = 3, 1
-        r.x, r.y, r.w, r.h, r.vertical = x + w + gap + LOFF.Right, y, thick, h, true
-        LOFF.Right += gap + thick
+        r.x, r.y, r.w, r.h, r.vertical = x + w + LOFF.Right + gap + outline, y, thick, h, true
+        LOFF.Right += advance
     elseif side == "Top" then
-        local gap, thick = 4, 2
-        r.x, r.y, r.w, r.h, r.vertical = x, y - gap - thick - LOFF.Top, w, thick, false
-        LOFF.Top += gap + thick
+        r.x, r.y, r.w, r.h, r.vertical = x, y - LOFF.Top - gap - outline - thick, w, thick, false
+        LOFF.Top += advance
     else
-        local gap, thick = 4, 2
-        r.x, r.y, r.w, r.h, r.vertical = x, y + h + gap + LOFF.Bottom, w, thick, false
-        LOFF.Bottom += gap + thick
+        r.x, r.y, r.w, r.h, r.vertical = x, y + h + LOFF.Bottom + gap + outline, w, thick, false
+        LOFF.Bottom += advance
     end
     r.side = side
     LAY[key] = r
@@ -543,119 +749,121 @@ end
 local function layText(r, side, x, y, w, h)
     if side == "Top" then
         r.x, r.y, r.ax, r.ay = x + w * 0.5, y - LPAD - LOFF.Top, 0.5, 1
-        LOFF.Top += lstep
+        LOFF.Top += lineStep
     elseif side == "Bottom" then
         r.x, r.y, r.ax, r.ay = x + w * 0.5, y + h + LPAD + LOFF.Bottom, 0.5, 0
-        LOFF.Bottom += lstep
+        LOFF.Bottom += lineStep
     elseif side == "Left" then
-        r.x, r.y, r.ax, r.ay = x - LPAD - LOFF.Left, y - 1 + LROWS.Left * lstep, 1, 0
+        r.x, r.y, r.ax, r.ay = x - LPAD - LOFF.Left, y - 1 + LROWS.Left * lineStep, 1, 0
         LROWS.Left += 1
     else
-        r.x, r.y, r.ax, r.ay = x + w + LPAD + LOFF.Right, y - 1 + LROWS.Right * lstep, 0, 0
+        r.x, r.y, r.ax, r.ay = x + w + LPAD + LOFF.Right, y - 1 + LROWS.Right * lineStep, 0, 0
         LROWS.Right += 1
     end
     return r
 end
 
-local function layHealth(side, cfg, x, y, w, h, size, ratio)
-    local rx, ry = layBar("health", side, x, y, w, h)
-    if cfg.HealthText then
-        local r = poolGet("healthText")
-        local ty = clamp(y + h - h * ratio - 5, y - 2, y + h - 10)
-        local tx = clamp(x + w * ratio, x, x + w)
-        if side == "Left" then
-            r.x, r.y, r.ax, r.ay = rx - LPAD, ty, 1, 0
-            LOFF.Left += 16
-        elseif side == "Right" then
-            r.x, r.y, r.ax, r.ay = rx + LPAD, ty, 0, 0
-            LOFF.Right += 16
-        elseif side == "Top" then
-            r.x, r.y, r.ax, r.ay = tx, ry - LPAD, 0.5, 1
-            LOFF.Top += size + 2
-        else
-            r.x, r.y, r.ax, r.ay = tx, ry + LPAD, 0.5, 0
-            LOFF.Bottom += size + 2
-        end
-        LAY.healthText = r
+local function layHealth(side, config, x, y, w, h, size, ratio, thick, outline, gap)
+    local rx, ry = layBar("health", side, x, y, w, h, thick, outline, gap)
+    if not config.HealthText then return end
+    local r = poolGet("healthText")
+    local textY = clamp(y + h - h * ratio - 5, y - 2, y + h - 10)
+    local textX = clamp(x + w * ratio, x, x + w)
+    if side == "Left" then
+        r.x, r.y, r.ax, r.ay = rx - outline - LPAD, textY, 1, 0
+        LOFF.Left += 16
+    elseif side == "Right" then
+        r.x, r.y, r.ax, r.ay = rx + thick + outline + LPAD, textY, 0, 0
+        LOFF.Right += 16
+    elseif side == "Top" then
+        r.x, r.y, r.ax, r.ay = textX, ry - outline - LPAD, 0.5, 1
+        LOFF.Top += size + 2
+    else
+        r.x, r.y, r.ax, r.ay = textX, ry + thick + outline + LPAD, 0.5, 0
+        LOFF.Bottom += size + 2
     end
+    LAY.healthText = r
 end
 
-local function setItem(i, key, kind, side, slot, n)
-    local it = LITEMS[i]
-    it.key, it.kind, it.side, it.slot, it.n = key, kind, side, slot, n
+local function setItem(index, key, kind, side, slot, order)
+    local item = LITEMS[index]
+    item.key, item.kind, item.side, item.slot, item.n = key, kind, side, slot, order
 end
 
-function espModule.Layout(cfg, x, y, w, h, o)
-    local size = o.size or 12
-    local ratio = o.ratio or 1
-    lstep = size
+function espModule.Layout(config, x, y, w, h, options)
+    local size = options.size or 12
+    local ratio = options.ratio or 1
+    lineStep = size
 
     LAY.health, LAY.armor, LAY.name, LAY.distance, LAY.tool, LAY.healthText = nil, nil, nil, nil, nil, nil
     LOFF.Top, LOFF.Bottom, LOFF.Left, LOFF.Right = 0, 0, 0, 0
     LROWS.Left, LROWS.Right = 0, 0
 
-    local n = 0
-    if o.health then
-        n += 1
-        setItem(n, "health", "healthbar", pickSide(cfg.HealthBarPos, "Left"), cfg.HealthBarSlot or 1, 1)
+    local count = 0
+    if options.health then
+        count += 1
+        setItem(count, "health", "healthbar", pickSide(config.HealthBarPos, "Left"), config.HealthBarSlot or 1, 1)
     end
-    if o.armor then
-        n += 1
-        setItem(n, "armor", "bar", pickSide(cfg.ArmorBarPos, "Left"), cfg.ArmorBarSlot or 2, 2)
+    if options.armor then
+        count += 1
+        setItem(count, "armor", "bar", pickSide(config.ArmorBarPos, "Left"), config.ArmorBarSlot or 2, 2)
     end
-    if cfg.Names then
-        n += 1
-        setItem(n, "name", "text", pickSide(cfg.NamePos, "Top"), cfg.NameSlot or 3, 3)
+    if config.Names then
+        count += 1
+        setItem(count, "name", "text", pickSide(config.NamePos, "Top"), config.NameSlot or 3, 3)
     end
-    if cfg.Distance and not (cfg.Names and cfg.DistancePos == "Name") then
-        n += 1
-        setItem(n, "distance", "text", pickSide(cfg.DistancePos, "Right"), cfg.DistanceSlot or 4, 4)
+    if config.Distance and not (config.Names and config.DistancePos == "Name") then
+        count += 1
+        setItem(count, "distance", "text", pickSide(config.DistancePos, "Right"), config.DistanceSlot or 4, 4)
     end
-    if cfg.Tool then
-        n += 1
-        setItem(n, "tool", "text", pickSide(cfg.ToolPos, "Bottom"), cfg.ToolSlot or 5, 5)
+    if config.Tool then
+        count += 1
+        setItem(count, "tool", "text", pickSide(config.ToolPos, "Bottom"), config.ToolSlot or 5, 5)
     end
 
-    for i = 2, n do
-        local it = LITEMS[i]
+    for i = 2, count do
+        local item = LITEMS[i]
         local j = i - 1
-        while j >= 1 and (LITEMS[j].slot > it.slot or (LITEMS[j].slot == it.slot and LITEMS[j].n > it.n)) do
+        while j >= 1 and (LITEMS[j].slot > item.slot or (LITEMS[j].slot == item.slot and LITEMS[j].n > item.n)) do
             LITEMS[j + 1] = LITEMS[j]
             j -= 1
         end
-        LITEMS[j + 1] = it
+        LITEMS[j + 1] = item
     end
 
-    for i = 1, n do
-        local it = LITEMS[i]
-        if it.kind == "healthbar" then
-            layHealth(it.side, cfg, x, y, w, h, size, ratio)
-        elseif it.kind == "bar" then
-            layBar(it.key, it.side, x, y, w, h)
-        elseif it.side ~= "Left" and it.side ~= "Right" then
-            LAY[it.key] = layText(poolGet(it.key), it.side, x, y, w, h)
+    local gap = config.BarGap or 2
+    for i = 1, count do
+        local item = LITEMS[i]
+        if item.kind == "healthbar" then
+            layHealth(item.side, config, x, y, w, h, size, ratio,
+                mmax(1, floor(config.HealthBarThickness or 2)), mmax(0, floor(config.HealthBarOutline or 1)), gap)
+        elseif item.kind == "bar" then
+            layBar(item.key, item.side, x, y, w, h,
+                mmax(1, floor(config.ArmorBarThickness or 2)), mmax(0, floor(config.ArmorBarOutline or 1)), gap)
+        elseif item.side ~= "Left" and item.side ~= "Right" then
+            LAY[item.key] = layText(poolGet(item.key), item.side, x, y, w, h)
         end
     end
-    for i = 1, n do
-        local it = LITEMS[i]
-        if it.kind == "text" and (it.side == "Left" or it.side == "Right") then
-            LAY[it.key] = layText(poolGet(it.key), it.side, x, y, w, h)
+    for i = 1, count do
+        local item = LITEMS[i]
+        if item.kind == "text" and (item.side == "Left" or item.side == "Right") then
+            LAY[item.key] = layText(poolGet(item.key), item.side, x, y, w, h)
         end
     end
 
-    local fc = o.flagCount or 0
-    local count = (cfg.Flags and fc > 0) and fc or 0
+    local flagCount = options.flagCount or 0
+    local total = (config.Flags and flagCount > 0) and flagCount or 0
     local lines = LAY.flagLines
-    for i = #lines, count + 1, -1 do lines[i] = nil end
-    if count > 0 then
-        local side = pickSide(cfg.FlagsPos, "Right")
-        for i = 1, count do
-            local r = FPOOL[i]
-            if not r then
-                r = {}
-                FPOOL[i] = r
+    for i = #lines, total + 1, -1 do lines[i] = nil end
+    if total > 0 then
+        local side = pickSide(config.FlagsPos, "Right")
+        for i = 1, total do
+            local slot = FPOOL[i]
+            if not slot then
+                slot = {}
+                FPOOL[i] = slot
             end
-            lines[i] = layText(r, side, x, y, w, h)
+            lines[i] = layText(slot, side, x, y, w, h)
         end
     end
 
@@ -993,38 +1201,31 @@ float4 main(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_TARGET {
 local view = {
     frame = 0, time = 0, dt = 0, fade = 1, angle = 0,
     x = 0, y = 0, z = 0, w = 0, h = 0, f = 0,
-    r00 = 1, r01 = 0, r02 = 0, r10 = 0, r11 = 1, r12 = 0, r20 = 0, r21 = 0, r22 = 1,
 }
 
 local camX, camY, camZ = 0, 0, 0
 local c00, c01, c02, c10, c11, c12, c20, c21, c22 = 1, 0, 0, 0, 1, 0, 0, 0, 1
 local viewW, viewH, viewF = 0, 0, 0
-local tan, rad = math.tan, math.rad
 
-local function updateView(cam)
-    local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cam.CFrame:GetComponents()
-    local size = cam.ViewportSize
+local function updateView(camera)
+    local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = camera.CFrame:GetComponents()
+    local size = camera.ViewportSize
     camX, camY, camZ = x, y, z
     c00, c01, c02, c10, c11, c12, c20, c21, c22 = r00, r01, r02, r10, r11, r12, r20, r21, r22
     viewW, viewH = size.X, size.Y
-    viewF = size.Y * 0.5 / tan(rad(cam.FieldOfView) * 0.5)
+    viewF = size.Y * 0.5 / tan(rad(camera.FieldOfView) * 0.5)
     view.x, view.y, view.z = x, y, z
-    view.r00, view.r01, view.r02 = r00, r01, r02
-    view.r10, view.r11, view.r12 = r10, r11, r12
-    view.r20, view.r21, view.r22 = r20, r21, r22
     view.w, view.h, view.f = viewW, viewH, viewF
 end
 
 local function project(px, py, pz)
-    local cam = workspace.CurrentCamera
-    if not cam then return nil end
-
-    local pos, onScreen = cam:WorldToViewportPoint(Vector3.new(px, py, pz))
-    if not onScreen or pos.Z < 0.05 then
-        return nil
-    end
-
-    return pos.X, pos.Y, pos.Z
+    local ox, oy, oz = px - camX, py - camY, pz - camZ
+    local depth = -(ox * c02 + oy * c12 + oz * c22)
+    if depth < 0.05 then return nil end
+    local scale = viewF / depth
+    return viewW * 0.5 + (ox * c00 + oy * c10 + oz * c20) * scale,
+        viewH * 0.5 - (ox * c01 + oy * c11 + oz * c21) * scale,
+        depth
 end
 
 local Renderer = {}
@@ -1039,7 +1240,7 @@ local textY = {
 
 local BLACK = Color3.new(0, 0, 0)
 local WHITE = Color3.new(1, 1, 1)
-local CORNER_SIGNS = { {0, 0}, {1, 0}, {0, 1}, {1, 1} }
+local CORNER_SIGNS = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } }
 local ANCHOR_CENTER = v2(0.5, 0.5)
 local ANCHOR_ORIGIN = v2(0, 0)
 local ANCHOR_BL = v2(0, 1)
@@ -1161,14 +1362,14 @@ end
 
 local ONE_PX = fromOffset(1, 1)
 
-local function createBar(parent, color, anchor, pos, z)
+local function createBar(parent, color, anchor, position, zIndex)
     local bar = newInstance("Frame")
     bar.Size = ONE_PX
-    bar.Position = pos
+    bar.Position = position
     bar.AnchorPoint = anchor
     bar.BackgroundColor3 = color
     bar.BorderSizePixel = 0
-    bar.ZIndex = z
+    bar.ZIndex = zIndex
     bar.Parent = parent
     return bar
 end
@@ -1186,17 +1387,19 @@ local function ensureCorner(self)
     for i = 1, 4 do
         local xs, ys = CORNER_SIGNS[i][1], CORNER_SIGNS[i][2]
         local anchor = v2(xs, ys)
-        local pos = fromScale(xs, ys)
+        local position = fromScale(xs, ys)
         bars[i] = {
-            outlineH = createBar(box, BLACK, anchor, pos, 1),
-            outlineV = createBar(box, BLACK, anchor, pos, 1),
-            colorH = createBar(box, WHITE, anchor, pos, 2),
-            colorV = createBar(box, WHITE, anchor, pos, 2),
+            outlineH = createBar(box, BLACK, anchor, position, 1),
+            outlineV = createBar(box, BLACK, anchor, position, 1),
+            colorH = createBar(box, WHITE, anchor, position, 2),
+            colorV = createBar(box, WHITE, anchor, position, 2),
             xs = xs, ys = ys,
         }
     end
     self.cornerBox, self.cornerBars = box, bars
 end
+
+local FULL_LAYOUT = { { true, true }, { true, false }, { false, true }, { false, false } }
 
 local function ensureFull(self)
     if self.fullBox then return end
@@ -1208,12 +1411,11 @@ local function ensureFull(self)
     box.ZIndex = 2
     box.Parent = self.root
     local bars = {}
-    local layout = { {true, true}, {true, false}, {false, true}, {false, false} }
     for i = 1, 4 do
         bars[i] = {
             outline = createBar(box, BLACK, ANCHOR_ORIGIN, UD_ZERO, 1),
             color = createBar(box, WHITE, ANCHOR_ORIGIN, UD_ZERO, 2),
-            isHorizontal = layout[i][1], isStart = layout[i][2],
+            isHorizontal = FULL_LAYOUT[i][1], isStart = FULL_LAYOUT[i][2],
         }
     end
     self.fullBox, self.fullBars = box, bars
@@ -1241,10 +1443,10 @@ end
 function Renderer:End()
     local lines = self.lines
     for i = self.nLine + 1, self.hiLine do
-        local l = lines[i]
-        if l.shown then
-            l.f.Visible = false
-            l.shown = false
+        local line = lines[i]
+        if line.shown then
+            line.f.Visible = false
+            line.shown = false
         end
     end
     self.hiLine = self.nLine
@@ -1261,22 +1463,22 @@ function Renderer:End()
 
     local list = self.keyList
     for i = 1, #list do
-        local k = list[i]
-        if k.touched ~= frame and k.shown then
-            k.root.Visible = false
-            k.shown = false
+        local entry = list[i]
+        if entry.touched ~= frame and entry.shown then
+            entry.root.Visible = false
+            entry.shown = false
         end
     end
 
     if frame % 600 == 0 then
         local keep = {}
         for i = 1, #list do
-            local k = list[i]
-            if frame - k.touched > 900 then
-                self.keyed[k.key] = nil
-                k.root:Destroy()
+            local entry = list[i]
+            if frame - entry.touched > 900 then
+                self.keyed[entry.key] = nil
+                entry.root:Destroy()
             else
-                keep[#keep + 1] = k
+                keep[#keep + 1] = entry
             end
         end
         self.keyList = keep
@@ -1293,29 +1495,29 @@ function Renderer:Destroy()
 end
 
 function Renderer:Keyed(key, build)
-    local k = self.keyed[key]
-    if not k then
-        k = build(self.root)
-        k.key = key
-        k.shown = false
-        self.keyed[key] = k
-        self.keyList[#self.keyList + 1] = k
+    local entry = self.keyed[key]
+    if not entry then
+        entry = build(self.root)
+        entry.key = key
+        entry.shown = false
+        self.keyed[key] = entry
+        self.keyList[#self.keyList + 1] = entry
     end
-    k.touched = self.frame
-    if not k.shown then
-        k.root.Visible = true
-        k.shown = true
+    entry.touched = self.frame
+    if not entry.shown then
+        entry.root.Visible = true
+        entry.shown = true
     end
-    return k
+    return entry
 end
 
 function Renderer:Width(key)
-    local t = self.keyed[key]
-    if not t or not t.shown then return 0 end
-    return t.root.TextBounds.X
+    local entry = self.keyed[key]
+    if not entry or not entry.shown then return 0 end
+    return entry.root.TextBounds.X
 end
 
-function Renderer:Corner(x, y, w, h, thick, color, tr)
+function Renderer:Corner(x, y, w, h, thick, color, transparency)
     ensureCorner(self)
     local box = self.cornerBox
     self.cornerFrame = self.frame
@@ -1332,38 +1534,38 @@ function Renderer:Corner(x, y, w, h, thick, color, tr)
         box.Size = fromOffset(w, h)
     end
     local maxAllowed = mmin(64, floor(mmin(w, h) * 0.46))
-    local len = clamp(floor(mmin(w, h) * 0.38), 5, mmax(5, maxAllowed))
-    if self.cLen == len and self.cThick == thick and self.cColor == color and self.cTr == tr then return end
-    self.cLen, self.cThick, self.cColor, self.cTr = len, thick, color, tr
+    local length = clamp(floor(mmin(w, h) * 0.38), 5, mmax(5, maxAllowed))
+    if self.cLen == length and self.cThick == thick and self.cColor == color and self.cTr == transparency then return end
+    self.cLen, self.cThick, self.cColor, self.cTr = length, thick, color, transparency
     for i = 1, 4 do
-        local c = self.cornerBars[i]
-        local sx, sy = c.xs, c.ys
+        local corner = self.cornerBars[i]
+        local sx, sy = corner.xs, corner.ys
         local ox = sx == 0 and -1 or 1
         local oy = sy == 0 and -1 or 1
         local base = fromScale(sx, sy)
-        local obase = base + fromOffset(ox, oy)
+        local outlineBase = base + fromOffset(ox, oy)
 
-        c.colorH.Size = fromOffset(len, thick)
-        c.colorH.Position = base
-        c.colorH.BackgroundColor3 = color
-        c.colorH.BackgroundTransparency = tr
+        corner.colorH.Size = fromOffset(length, thick)
+        corner.colorH.Position = base
+        corner.colorH.BackgroundColor3 = color
+        corner.colorH.BackgroundTransparency = transparency
 
-        c.outlineH.Size = fromOffset(len + 2, thick + 2)
-        c.outlineH.Position = obase
-        c.outlineH.BackgroundTransparency = tr
+        corner.outlineH.Size = fromOffset(length + 2, thick + 2)
+        corner.outlineH.Position = outlineBase
+        corner.outlineH.BackgroundTransparency = transparency
 
-        c.colorV.Size = fromOffset(thick, len)
-        c.colorV.Position = base
-        c.colorV.BackgroundColor3 = color
-        c.colorV.BackgroundTransparency = tr
+        corner.colorV.Size = fromOffset(thick, length)
+        corner.colorV.Position = base
+        corner.colorV.BackgroundColor3 = color
+        corner.colorV.BackgroundTransparency = transparency
 
-        c.outlineV.Size = fromOffset(thick + 2, len + 2)
-        c.outlineV.Position = obase
-        c.outlineV.BackgroundTransparency = tr
+        corner.outlineV.Size = fromOffset(thick + 2, length + 2)
+        corner.outlineV.Position = outlineBase
+        corner.outlineV.BackgroundTransparency = transparency
     end
 end
 
-function Renderer:Full(x, y, w, h, thick, color, tr)
+function Renderer:Full(x, y, w, h, thick, color, transparency)
     ensureFull(self)
     local box = self.fullBox
     self.fullFrame = self.frame
@@ -1375,253 +1577,262 @@ function Renderer:Full(x, y, w, h, thick, color, tr)
         self.fx, self.fy = x, y
         box.Position = fromOffset(x, y)
     end
-    if self.fw == w and self.fh == h and self.fThick == thick and self.fColor == color and self.fTr == tr then return end
-    self.fw, self.fh, self.fThick, self.fColor, self.fTr = w, h, thick, color, tr
+    if self.fw == w and self.fh == h and self.fThick == thick and self.fColor == color and self.fTr == transparency then return end
+    self.fw, self.fh, self.fThick, self.fColor, self.fTr = w, h, thick, color, transparency
     box.Size = fromOffset(w, h)
     for i = 1, 4 do
-        local b = self.fullBars[i]
-        if b.isHorizontal then
-            b.color.Size = fromOffset(w, thick)
-            b.color.Position = fromOffset(0, b.isStart and 0 or (h - thick))
-            b.outline.Size = fromOffset(w + 2, thick + 2)
-            b.outline.Position = fromOffset(-1, b.isStart and -1 or (h - thick - 1))
+        local side = self.fullBars[i]
+        if side.isHorizontal then
+            side.color.Size = fromOffset(w, thick)
+            side.color.Position = fromOffset(0, side.isStart and 0 or (h - thick))
+            side.outline.Size = fromOffset(w + 2, thick + 2)
+            side.outline.Position = fromOffset(-1, side.isStart and -1 or (h - thick - 1))
         else
-            b.color.Size = fromOffset(thick, h)
-            b.color.Position = fromOffset(b.isStart and 0 or (w - thick), 0)
-            b.outline.Size = fromOffset(thick + 2, h + 2)
-            b.outline.Position = fromOffset(b.isStart and -1 or (w - thick - 1), -1)
+            side.color.Size = fromOffset(thick, h)
+            side.color.Position = fromOffset(side.isStart and 0 or (w - thick), 0)
+            side.outline.Size = fromOffset(thick + 2, h + 2)
+            side.outline.Position = fromOffset(side.isStart and -1 or (w - thick - 1), -1)
         end
-        b.color.BackgroundColor3 = color
-        b.color.BackgroundTransparency = tr
-        b.outline.BackgroundTransparency = tr
+        side.color.BackgroundColor3 = color
+        side.color.BackgroundTransparency = transparency
+        side.outline.BackgroundTransparency = transparency
     end
 end
 
-function Renderer:Line(ax, ay, bx, by, thickness, c1, c2, tr, outline)
-    local n = self.nLine + 1
-    self.nLine = n
-    local l = self.lines[n]
-    if not l then
-        l = buildLine(self.root)
-        self.lines[n] = l
+function Renderer:Line(ax, ay, bx, by, thickness, color1, color2, transparency, outline)
+    local index = self.nLine + 1
+    self.nLine = index
+    local line = self.lines[index]
+    if not line then
+        line = buildLine(self.root)
+        self.lines[index] = line
     end
     local dx, dy = bx - ax, by - ay
-    local len = mmax(sqrt(dx * dx + dy * dy), 1)
+    local length = mmax(sqrt(dx * dx + dy * dy), 1)
     local cx, cy = (ax + bx) * 0.5, (ay + by) * 0.5
-    local rot = deg(atan2(dy, dx))
-    local f = l.f
-    if l.cx ~= cx or l.cy ~= cy then
-        l.cx, l.cy = cx, cy
-        f.Position = fromOffset(cx, cy)
+    local rotation = deg(atan2(dy, dx))
+    local frame = line.f
+    if line.cx ~= cx or line.cy ~= cy then
+        line.cx, line.cy = cx, cy
+        frame.Position = fromOffset(cx, cy)
     end
-    if l.len ~= len or l.th ~= thickness then
-        l.len, l.th = len, thickness
-        f.Size = fromOffset(len, thickness)
+    if line.len ~= length or line.th ~= thickness then
+        line.len, line.th = length, thickness
+        frame.Size = fromOffset(length, thickness)
     end
-    if l.rot ~= rot then
-        l.rot = rot
-        f.Rotation = rot
+    if line.rot ~= rotation then
+        line.rot = rotation
+        frame.Rotation = rotation
     end
-    if l.c1 ~= c1 or l.c2 ~= c2 then
-        l.c1, l.c2 = c1, c2
-        if c1 == c2 then
-            f.BackgroundColor3 = c1
-            l.g.Enabled = false
+    if line.c1 ~= color1 or line.c2 ~= color2 then
+        line.c1, line.c2 = color1, color2
+        if color1 == color2 then
+            frame.BackgroundColor3 = color1
+            line.g.Enabled = false
         else
-            f.BackgroundColor3 = WHITE
-            l.g.Color = cseq(c1, c2)
-            l.g.Enabled = true
+            frame.BackgroundColor3 = WHITE
+            line.g.Color = cseq(color1, color2)
+            line.g.Enabled = true
         end
     end
-    if l.tr ~= tr then
-        l.tr = tr
-        f.BackgroundTransparency = tr
-        l.s.Transparency = tr
+    if line.tr ~= transparency then
+        line.tr = transparency
+        frame.BackgroundTransparency = transparency
+        line.s.Transparency = transparency
     end
-    local want = outline ~= false
-    if l.outlineOn ~= want then
-        l.outlineOn = want
-        l.s.Enabled = want
+    local wantOutline = outline ~= false
+    if line.outlineOn ~= wantOutline then
+        line.outlineOn = wantOutline
+        line.s.Enabled = wantOutline
     end
-    if not l.shown then
-        l.shown = true
-        f.Visible = true
+    if not line.shown then
+        line.shown = true
+        frame.Visible = true
     end
 end
 
-function Renderer:Text(key, text, x, y, ax, ay, font, size, c1, c2, tr, animated)
-    local t = self:Keyed(key, buildText)
-    local label = t.root
-    if t.text ~= text then
-        t.text = text
+function Renderer:Text(key, text, x, y, ax, ay, font, size, color1, color2, transparency, animated)
+    local entry = self:Keyed(key, buildText)
+    local label = entry.root
+    if entry.text ~= text then
+        entry.text = text
         label.Text = text
     end
-    if t.x ~= x or t.y ~= y or t.ax ~= ax or t.ay ~= ay then
-        if t.ax ~= ax or t.ay ~= ay then
+    if entry.x ~= x or entry.y ~= y or entry.ax ~= ax or entry.ay ~= ay then
+        if entry.ax ~= ax or entry.ay ~= ay then
             label.AnchorPoint = v2(ax, ay)
             label.TextXAlignment = textX[ax] or Enum.TextXAlignment.Center
             label.TextYAlignment = textY[ay] or Enum.TextYAlignment.Center
         end
-        t.x, t.y, t.ax, t.ay = x, y, ax, ay
+        entry.x, entry.y, entry.ax, entry.ay = x, y, ax, ay
         label.Position = fromOffset(x, y)
     end
-    if t.font ~= font or t.size ~= size then
-        t.font, t.size = font, size
+    if entry.font ~= font or entry.size ~= size then
+        entry.font, entry.size = font, size
         label.FontFace = font
         label.TextSize = size
     end
-    if t.c1 ~= c1 or t.c2 ~= c2 then
-        t.c1, t.c2 = c1, c2
-        if c1 == c2 then
-            label.TextColor3 = c1
-            t.grad.Enabled = false
+    if entry.c1 ~= color1 or entry.c2 ~= color2 then
+        entry.c1, entry.c2 = color1, color2
+        if color1 == color2 then
+            label.TextColor3 = color1
+            entry.grad.Enabled = false
         else
             label.TextColor3 = WHITE
-            t.grad.Color = cseq(c1, c2)
-            t.grad.Enabled = true
+            entry.grad.Color = cseq(color1, color2)
+            entry.grad.Enabled = true
         end
     end
-    if t.grad.Enabled then
-        local rot = animated and view.angle or 0
-        if t.rot ~= rot then
-            t.rot = rot
-            t.grad.Rotation = rot
+    if entry.grad.Enabled then
+        local rotation = animated and view.angle or 0
+        if entry.rot ~= rotation then
+            entry.rot = rotation
+            entry.grad.Rotation = rotation
         end
     end
-    if t.tr ~= tr then
-        t.tr = tr
-        label.TextTransparency = tr
-        if t.stroke then t.stroke.Transparency = tr end
+    if entry.tr ~= transparency then
+        entry.tr = transparency
+        label.TextTransparency = transparency
+        if entry.stroke then entry.stroke.Transparency = transparency end
     end
 end
 
-function Renderer:Bar(key, x, y, w, h, fillRatio, vertical, high, mid, low, tr)
-    local b = self:Keyed(key, buildBar)
-    local root, fill = b.root, b.fill
-    if b.x ~= x or b.y ~= y then
-        b.x, b.y = x, y
+function Renderer:Bar(key, x, y, w, h, fillRatio, vertical, high, mid, low, transparency, outline)
+    local bar = self:Keyed(key, buildBar)
+    local root, fill = bar.root, bar.fill
+    if bar.x ~= x or bar.y ~= y then
+        bar.x, bar.y = x, y
         root.Position = fromOffset(x, y)
     end
-    if b.w ~= w or b.h ~= h then
-        b.w, b.h = w, h
+    if bar.w ~= w or bar.h ~= h then
+        bar.w, bar.h = w, h
         root.Size = fromOffset(w, h)
     end
     fillRatio = clamp(fillRatio, 0, 1)
-    if b.vertical ~= vertical then
-        b.vertical = vertical
-        b.ratio = nil
+    if bar.vertical ~= vertical then
+        bar.vertical = vertical
+        bar.ratio = nil
         if vertical then
             fill.AnchorPoint = ANCHOR_BL
             fill.Position = UD_BL
-            b.grad.Rotation = 90
+            bar.grad.Rotation = 90
         else
             fill.AnchorPoint = ANCHOR_ORIGIN
             fill.Position = UD_ZERO
-            b.grad.Rotation = 0
+            bar.grad.Rotation = 0
         end
     end
-    if b.ratio ~= fillRatio then
-        b.ratio = fillRatio
+    if bar.ratio ~= fillRatio then
+        bar.ratio = fillRatio
         fill.Size = vertical and fromScale(1, fillRatio) or fromScale(fillRatio, 1)
     end
-    if b.high ~= high or b.mid ~= mid or b.low ~= low then
-        b.high, b.mid, b.low = high, mid, low
-        b.grad.Color = cseq({
+    if bar.high ~= high or bar.mid ~= mid or bar.low ~= low then
+        bar.high, bar.mid, bar.low = high, mid, low
+        bar.grad.Color = cseq({
             cskp(0, high),
             cskp(0.5, mid),
             cskp(1, low),
         })
     end
-    if b.tr ~= tr then
-        b.tr = tr
-        root.BackgroundTransparency = tr
-        fill.BackgroundTransparency = tr
-        b.stroke.Transparency = tr
+    if bar.outline ~= outline then
+        bar.outline = outline
+        if outline > 0 then
+            bar.stroke.Thickness = outline
+            bar.stroke.Enabled = true
+        else
+            bar.stroke.Enabled = false
+        end
+    end
+    if bar.tr ~= transparency then
+        bar.tr = transparency
+        root.BackgroundTransparency = transparency
+        fill.BackgroundTransparency = transparency
+        bar.stroke.Transparency = transparency
     end
 end
 
-function Renderer:Fill(key, x, y, w, h, c1, c2, rot, tr)
-    local f = self:Keyed(key, buildFill)
-    local root = f.root
-    if f.x ~= x or f.y ~= y then
-        f.x, f.y = x, y
+function Renderer:Fill(key, x, y, w, h, color1, color2, rotation, transparency)
+    local entry = self:Keyed(key, buildFill)
+    local root = entry.root
+    if entry.x ~= x or entry.y ~= y then
+        entry.x, entry.y = x, y
         root.Position = fromOffset(x, y)
     end
-    if f.w ~= w or f.h ~= h then
-        f.w, f.h = w, h
+    if entry.w ~= w or entry.h ~= h then
+        entry.w, entry.h = w, h
         root.Size = fromOffset(w, h)
     end
-    if f.c1 ~= c1 or f.c2 ~= c2 then
-        f.c1, f.c2 = c1, c2
-        f.grad.Color = cseq(c1, c2)
+    if entry.c1 ~= color1 or entry.c2 ~= color2 then
+        entry.c1, entry.c2 = color1, color2
+        entry.grad.Color = cseq(color1, color2)
     end
-    rot = rot or 0
-    if f.rot ~= rot then
-        f.rot = rot
-        f.grad.Rotation = rot
+    rotation = rotation or 0
+    if entry.rot ~= rotation then
+        entry.rot = rotation
+        entry.grad.Rotation = rotation
     end
-    if f.tr ~= tr then
-        f.tr = tr
-        root.BackgroundTransparency = tr
+    if entry.tr ~= transparency then
+        entry.tr = transparency
+        root.BackgroundTransparency = transparency
     end
 end
 
-function Renderer:Glow(key, x, y, w, h, color, tr)
-    local g = self:Keyed(key, buildGlow)
-    local root = g.root
-    if g.x ~= x or g.y ~= y then
-        g.x, g.y = x, y
+function Renderer:Glow(key, x, y, w, h, color, transparency)
+    local entry = self:Keyed(key, buildGlow)
+    local root = entry.root
+    if entry.x ~= x or entry.y ~= y then
+        entry.x, entry.y = x, y
         root.Position = fromOffset(x - 21, y - 21)
     end
-    if g.w ~= w or g.h ~= h then
-        g.w, g.h = w, h
+    if entry.w ~= w or entry.h ~= h then
+        entry.w, entry.h = w, h
         root.Size = fromOffset(w + 42, h + 41)
     end
-    if g.color ~= color then
-        g.color = color
+    if entry.color ~= color then
+        entry.color = color
         root.ImageColor3 = color
     end
-    if g.tr ~= tr then
-        g.tr = tr
-        root.ImageTransparency = tr
+    if entry.tr ~= transparency then
+        entry.tr = transparency
+        root.ImageTransparency = transparency
     end
 end
 
-function Renderer:Dot(key, x, y, size, color, outlineTh, tr)
-    local d = self:Keyed(key, buildDot)
-    local root = d.root
-    if d.x ~= x or d.y ~= y then
-        d.x, d.y = x, y
+function Renderer:Dot(key, x, y, size, color, outlineThickness, transparency)
+    local entry = self:Keyed(key, buildDot)
+    local root = entry.root
+    if entry.x ~= x or entry.y ~= y then
+        entry.x, entry.y = x, y
         root.Position = fromOffset(x, y)
     end
-    if d.size ~= size then
-        d.size = size
+    if entry.size ~= size then
+        entry.size = size
         root.Size = fromOffset(size, size)
     end
-    if d.color ~= color then
-        d.color = color
+    if entry.color ~= color then
+        entry.color = color
         root.BackgroundColor3 = color
     end
-    if outlineTh and outlineTh > 0 then
-        if not d.strokeOn then
-            d.strokeOn = true
-            d.stroke.Enabled = true
+    if outlineThickness and outlineThickness > 0 then
+        if not entry.strokeOn then
+            entry.strokeOn = true
+            entry.stroke.Enabled = true
         end
-        if d.outline ~= outlineTh then
-            d.outline = outlineTh
-            d.stroke.Thickness = outlineTh
+        if entry.outline ~= outlineThickness then
+            entry.outline = outlineThickness
+            entry.stroke.Thickness = outlineThickness
         end
-        if d.strokeTr ~= tr then
-            d.strokeTr = tr
-            d.stroke.Transparency = tr
+        if entry.strokeTr ~= transparency then
+            entry.strokeTr = transparency
+            entry.stroke.Transparency = transparency
         end
-    elseif d.strokeOn then
-        d.strokeOn = false
-        d.stroke.Enabled = false
+    elseif entry.strokeOn then
+        entry.strokeOn = false
+        entry.stroke.Enabled = false
     end
-    if d.tr ~= tr then
-        d.tr = tr
-        root.BackgroundTransparency = tr
+    if entry.tr ~= transparency then
+        entry.tr = transparency
+        root.BackgroundTransparency = transparency
     end
 end
 
@@ -1633,8 +1844,8 @@ local state = {
     records = {},
     itemMeta = {},
     itemRenderer = nil,
-    vms = {},
-    vmAt = -1,
+    viewmodels = {},
+    viewmodelAt = -1,
     last = 0,
     hadEntities = false,
     hadItems = false,
@@ -1644,38 +1855,38 @@ local state = {
     shaderRetry = 0,
     pushAt = 0,
     useSig = -1,
-    teamVal = {},
+    teamValue = {},
     teamAt = {},
     use = { [0] = false, [1] = false, [2] = false },
 }
 
-local PN = {}
+local PARAM_NAMES = {}
 for k = 0, 2 do
-    local p = "g" .. k .. "_"
-    PN[k] = {
-        c1 = p .. "color1", c2 = p .. "color2", c3 = p .. "color3", cc = p .. "colorCount",
-        br = p .. "brightness", ct = p .. "contrast", gi = p .. "glowIntensity", gs = p .. "glowSpread",
-        sp = p .. "speed", sc = p .. "scale", st = p .. "style", en = p .. "enabled",
+    local prefix = "g" .. k .. "_"
+    PARAM_NAMES[k] = {
+        c1 = prefix .. "color1", c2 = prefix .. "color2", c3 = prefix .. "color3", cc = prefix .. "colorCount",
+        br = prefix .. "brightness", ct = prefix .. "contrast", gi = prefix .. "glowIntensity", gs = prefix .. "glowSpread",
+        sp = prefix .. "speed", sc = prefix .. "scale", st = prefix .. "style", en = prefix .. "enabled",
     }
 end
 
-local function put(name, v)
+local function setShaderParam(name, value)
     local cache = state.shaderParams
-    if cache[name] ~= v then
-        cache[name] = v
-        local sh = state.shader
-        if sh then pcall(sh.Set, sh, name, v) end
+    if cache[name] ~= value then
+        cache[name] = value
+        local shader = state.shader
+        if shader then pcall(shader.Set, shader, name, value) end
     end
 end
 
 local function getMenuBounds()
-    local st = envTable.Stardust
-    if type(st) == "table" and st.win and st.win.root then
-        local root = st.win.root
+    local stardust = envTable.Stardust
+    if type(stardust) == "table" and stardust.win and stardust.win.root then
+        local root = stardust.win.root
         if root.Visible then
-            local pos = root.AbsolutePosition
+            local position = root.AbsolutePosition
             local size = root.AbsoluteSize
-            return pos.X, pos.Y, size.X, size.Y
+            return position.X, position.Y, size.X, size.Y
         end
     end
     return nil
@@ -1683,24 +1894,24 @@ end
 
 local function pushSettings()
     if not state.shader then return end
-    local s = espModule.Settings
+    local settings = espModule.Settings
     for k = 0, 2 do
-        local g = (k == 0 and s.Enemy) or (k == 1 and s.Teammate) or s.AI
-        local c = g.ChamsSettings
-        local design = CHAMS_DESIGNS[c.Design] or CHAMS_DESIGNS.Neon
-        local n = PN[k]
-        put(n.c1, c.Color1)
-        put(n.c2, c.Color2)
-        put(n.c3, c.Color3)
-        put(n.cc, clamp(floor((c.ColorCount or 3) + 0.5), 1, 3))
-        put(n.br, c.Brightness)
-        put(n.ct, c.Contrast)
-        put(n.gi, c.Bloom)
-        put(n.gs, c.BloomSpread)
-        put(n.sp, c.Speed)
-        put(n.sc, c.Scale)
-        put(n.st, design.Style)
-        put(n.en, state.use[k] and 1 or 0)
+        local group = (k == 0 and settings.Enemy) or (k == 1 and settings.Teammate) or settings.AI
+        local chams = group.ChamsSettings
+        local design = CHAMS_DESIGNS[chams.Design] or CHAMS_DESIGNS.Neon
+        local names = PARAM_NAMES[k]
+        setShaderParam(names.c1, chams.Color1)
+        setShaderParam(names.c2, chams.Color2)
+        setShaderParam(names.c3, chams.Color3)
+        setShaderParam(names.cc, clamp(floor((chams.ColorCount or 3) + 0.5), 1, 3))
+        setShaderParam(names.br, chams.Brightness)
+        setShaderParam(names.ct, chams.Contrast)
+        setShaderParam(names.gi, chams.Bloom)
+        setShaderParam(names.gs, chams.BloomSpread)
+        setShaderParam(names.sp, chams.Speed)
+        setShaderParam(names.sc, chams.Scale)
+        setShaderParam(names.st, design.Style)
+        setShaderParam(names.en, state.use[k] and 1 or 0)
     end
 end
 
@@ -1708,13 +1919,13 @@ local function pushBounds()
     if not state.shader then return end
     local mx, my, mw, mh = getMenuBounds()
     if mx then
-        put("ui_on", 1)
-        put("ui_x", mx)
-        put("ui_y", my)
-        put("ui_w", mw)
-        put("ui_h", mh)
+        setShaderParam("ui_on", 1)
+        setShaderParam("ui_x", mx)
+        setShaderParam("ui_y", my)
+        setShaderParam("ui_w", mw)
+        setShaderParam("ui_h", mh)
     else
-        put("ui_on", 0)
+        setShaderParam("ui_on", 0)
     end
 end
 
@@ -1732,12 +1943,13 @@ local function ensureShader()
         state.shaderRetry = clock() + 3
         return
     end
-    local built = pcall(function()
+    local built, buildError = pcall(function()
         shader.Vertex = SHADER_VERTEX
         shader.Pixel = SHADER_PIXEL
         shader:Create()
     end)
     if not built then
+        log("WARN", "shader failed to build: " .. tostring(buildError))
         pcall(function() shader:Remove() end)
         state.shaderRetry = clock() + 3
         return
@@ -1756,85 +1968,85 @@ local function destroyShader()
     end
 end
 
-local function restoreTransparency(rec)
-    if rec.origTrans then
-        for obj, val in pairs(rec.origTrans) do
-            if obj and obj.Parent then
-                if obj:IsA("BasePart") then
-                    obj.LocalTransparencyModifier = val
+local function restoreTransparency(record)
+    if record.origTrans then
+        for object, value in pairs(record.origTrans) do
+            if object and object.Parent then
+                if object:IsA("BasePart") then
+                    object.LocalTransparencyModifier = value
                 else
-                    obj.Transparency = val
+                    object.Transparency = value
                 end
             end
         end
-        rec.origTrans = nil
+        record.origTrans = nil
     end
-    rec.trList = nil
+    record.trList = nil
 end
 
-local function offGlow(rec)
-    if rec.glowHl and rec.ghOn then
-        rec.glowHl.Enabled = false
-        rec.ghOn = false
+local function offGlow(record)
+    if record.glowHl and record.ghOn then
+        record.glowHl.Enabled = false
+        record.ghOn = false
     end
 end
 
-local function clearAdornments(rec)
-    offGlow(rec)
-    if rec.adornments then
-        for _, entry in pairs(rec.adornments) do
+local function clearAdornments(record)
+    offGlow(record)
+    if record.adornments then
+        for _, entry in pairs(record.adornments) do
             if entry.fill then entry.fill:Destroy() end
             if entry.glow then
-                for _, g in ipairs(entry.glow) do g:Destroy() end
+                for _, layer in ipairs(entry.glow) do layer:Destroy() end
             end
         end
-        rec.adornments = nil
-        rec.adornChar = nil
+        record.adornments = nil
+        record.adornChar = nil
     end
-    restoreTransparency(rec)
+    restoreTransparency(record)
 end
 
-local function offHl(rec)
-    if rec.hl and rec.hlOn then
-        rec.hl.Enabled = false
-        rec.hlOn = false
-    end
-end
-
-local function offFill(rec)
-    if rec.fillHl and rec.fillOn then
-        rec.fillHl.Enabled = false
-        rec.fillOn = false
+local function offHighlight(record)
+    if record.hl and record.hlOn then
+        record.hl.Enabled = false
+        record.hlOn = false
     end
 end
 
-local function hideRecord(rec)
-    if rec.hidden then return end
-    rec.hidden = true
-    if rec.renderer then rec.renderer:Clear() end
-    offHl(rec)
-    offFill(rec)
-    offGlow(rec)
-    if rec.adornments then
-        for _, entry in pairs(rec.adornments) do
+local function offFill(record)
+    if record.fillHl and record.fillOn then
+        record.fillHl.Enabled = false
+        record.fillOn = false
+    end
+end
+
+local function hideRecord(record)
+    if record.hidden then return end
+    record.hidden = true
+    if record.renderer then record.renderer:Clear() end
+    offHighlight(record)
+    offFill(record)
+    offGlow(record)
+    if record.adornments then
+        for _, entry in pairs(record.adornments) do
             if entry.fill then entry.fill.Visible = false end
             if entry.glow then
-                for _, g in ipairs(entry.glow) do g.Visible = false end
+                for _, layer in ipairs(entry.glow) do layer.Visible = false end
             end
         end
-        rec.adDirty = true
+        record.adDirty = true
     end
-    restoreTransparency(rec)
+    restoreTransparency(record)
 end
 
 local function dropRecord(entity)
-    local rec = state.records[entity]
-    if not rec then return end
-    if rec.renderer then rec.renderer:Destroy() end
-    if rec.hl then rec.hl:Destroy() end
-    if rec.fillHl then rec.fillHl:Destroy() end
-    if rec.glowHl then rec.glowHl:Destroy() end
-    clearAdornments(rec)
+    local record = state.records[entity]
+    if not record then return end
+    if record.renderer then record.renderer:Destroy() end
+    if record.hl then record.hl:Destroy() end
+    if record.fillHl then record.fillHl:Destroy() end
+    if record.glowHl then record.glowHl:Destroy() end
+    clearAdornments(record)
     state.records[entity] = nil
 end
 
@@ -1847,7 +2059,6 @@ local function newRecord(entity)
         root = nil,
         parts = nil,
         adParts = nil,
-        bones = nil,
         headPart = nil,
         isR15 = false,
         scanned = -1,
@@ -1868,41 +2079,37 @@ local function newRecord(entity)
         raidAt = -10,
         raidSkip = false,
         humAt = -10,
-        trAt = -10,
-        trApply = -10,
         adDirty = true,
         mVal = -1,
         mStr = "",
         d = {},
         box = { x = 0, y = 0, w = 0, h = 0 },
-        hl = nil,
-        fillHl = nil,
     }
 end
 
-local R15 = {"HumanoidRootPart","Head","UpperTorso","LowerTorso","LeftUpperLeg","LeftLowerLeg","LeftFoot","RightUpperLeg","RightLowerLeg","RightFoot","LeftUpperArm","LeftLowerArm","LeftHand","RightUpperArm","RightLowerArm","RightHand"}
-local R6 = {"HumanoidRootPart","Head","Torso","Left Arm","Right Arm","Left Leg","Right Leg"}
-local VM_PARTS = {"head","torso","arm1","arm2","leg1","leg2","shoulder1","shoulder2","hip1","hip2"}
+local R15 = { "HumanoidRootPart", "Head", "UpperTorso", "LowerTorso", "LeftUpperLeg", "LeftLowerLeg", "LeftFoot", "RightUpperLeg", "RightLowerLeg", "RightFoot", "LeftUpperArm", "LeftLowerArm", "LeftHand", "RightUpperArm", "RightLowerArm", "RightHand" }
+local R6 = { "HumanoidRootPart", "Head", "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
+local VIEWMODEL_PARTS = { "head", "torso", "arm1", "arm2", "leg1", "leg2", "shoulder1", "shoulder2", "hip1", "hip2" }
 
 local R15_BONES = {
-    {"Head", "UpperTorso"}, {"UpperTorso", "LowerTorso"}, {"LowerTorso", "LeftUpperLeg"}, {"LowerTorso", "RightUpperLeg"},
-    {"LeftUpperLeg", "LeftLowerLeg"}, {"RightUpperLeg", "RightLowerLeg"}, {"UpperTorso", "LeftUpperArm"}, {"UpperTorso", "RightUpperArm"},
-    {"LeftUpperArm", "LeftLowerArm"}, {"RightUpperArm", "RightLowerArm"},
+    { "Head", "UpperTorso" }, { "UpperTorso", "LowerTorso" }, { "LowerTorso", "LeftUpperLeg" }, { "LowerTorso", "RightUpperLeg" },
+    { "LeftUpperLeg", "LeftLowerLeg" }, { "RightUpperLeg", "RightLowerLeg" }, { "UpperTorso", "LeftUpperArm" }, { "UpperTorso", "RightUpperArm" },
+    { "LeftUpperArm", "LeftLowerArm" }, { "RightUpperArm", "RightLowerArm" },
 }
 local R6_BONES = {
-    {"Head", "Torso"}, {"Torso", "Left Leg"}, {"Torso", "Right Leg"}, {"Torso", "Left Arm"}, {"Torso", "Right Arm"},
+    { "Head", "Torso" }, { "Torso", "Left Leg" }, { "Torso", "Right Leg" }, { "Torso", "Left Arm" }, { "Torso", "Right Arm" },
 }
 
 local function collectParts(character, names, out)
     for i = 1, #names do
-        local p = character:FindFirstChild(names[i])
-        if p then
-            if p:IsA("BasePart") and p.Transparency < 0.95 then
-                out[#out + 1] = p
+        local found = character:FindFirstChild(names[i])
+        if found then
+            if found:IsA("BasePart") and found.Transparency < 0.95 then
+                out[#out + 1] = found
             else
-                for _, d in ipairs(p:GetDescendants()) do
-                    if d:IsA("BasePart") and d.Transparency < 0.95 and d.Name ~= "Base" then
-                        out[#out + 1] = d
+                for _, descendant in ipairs(found:GetDescendants()) do
+                    if descendant:IsA("BasePart") and descendant.Transparency < 0.95 and descendant.Name ~= "Base" then
+                        out[#out + 1] = descendant
                     end
                 end
             end
@@ -1911,22 +2118,22 @@ local function collectParts(character, names, out)
 end
 
 local function collectAnyParts(character, out)
-    for _, d in ipairs(character:GetDescendants()) do
-        if d:IsA("BasePart") and d.Transparency < 0.95 and d.Name ~= "Base" and not d:FindFirstAncestorOfClass("Accessory") then
-            out[#out + 1] = d
+    for _, descendant in ipairs(character:GetDescendants()) do
+        if descendant:IsA("BasePart") and descendant.Transparency < 0.95 and descendant.Name ~= "Base" and not descendant:FindFirstAncestorOfClass("Accessory") then
+            out[#out + 1] = descendant
             if #out >= 40 then break end
         end
     end
 end
 
-local function buildBones(rec, list)
-    if #list == 0 then
-        rec.boneParts, rec.boneIdx = nil, nil
+local function buildBones(record, pairsList)
+    if #pairsList == 0 then
+        record.boneParts, record.boneIdx = nil, nil
         return
     end
-    local parts, idx, map = {}, {}, {}
-    for i = 1, #list do
-        local a, b = list[i][1], list[i][2]
+    local parts, indices, map = {}, {}, {}
+    for i = 1, #pairsList do
+        local a, b = pairsList[i][1], pairsList[i][2]
         if not map[a] then
             parts[#parts + 1] = a
             map[a] = #parts
@@ -1935,218 +2142,214 @@ local function buildBones(rec, list)
             parts[#parts + 1] = b
             map[b] = #parts
         end
-        idx[#idx + 1] = map[a]
-        idx[#idx + 1] = map[b]
+        indices[#indices + 1] = map[a]
+        indices[#indices + 1] = map[b]
     end
-    rec.boneParts, rec.boneIdx = parts, idx
+    record.boneParts, record.boneIdx = parts, indices
 end
 
-local function bindCharacter(rec, character, humanoid, isVM)
-    rec.character = character
-    rec.humanoid = humanoid
-    rec.parts = {}
-    rec.boneParts, rec.boneIdx = nil, nil
-    rec.isR15 = false
-    local pl = {}
-    local hbHead
-    if isVM then
-        collectParts(character, VM_PARTS, rec.parts)
-        if #rec.parts == 0 then
-            collectAnyParts(character, rec.parts)
+local function viewmodelPart(character, name)
+    local found = character:FindFirstChild(name)
+    if not found then return nil end
+    if found:IsA("BasePart") then return found end
+    return found:FindFirstChildWhichIsA("BasePart", true)
+end
+
+local function bindCharacter(record, character, humanoid, isViewmodel)
+    record.character = character
+    record.humanoid = humanoid
+    record.parts = {}
+    record.boneParts, record.boneIdx = nil, nil
+    record.isR15 = false
+    local bonePairs = {}
+    local hitboxHead
+
+    if isViewmodel then
+        collectParts(character, VIEWMODEL_PARTS, record.parts)
+        if #record.parts == 0 then
+            collectAnyParts(character, record.parts)
         end
         local torso = character:FindFirstChild("torso")
         if torso then
-            rec.root = torso:IsA("BasePart") and torso or torso:FindFirstChildWhichIsA("BasePart", true)
+            record.root = torso:IsA("BasePart") and torso or torso:FindFirstChildWhichIsA("BasePart", true)
         end
-        if not rec.root then
-            rec.root = character:FindFirstChildWhichIsA("BasePart", true)
+        if not record.root then
+            record.root = character:FindFirstChildWhichIsA("BasePart", true)
         end
-        local function vmPart(name)
-            local p = character:FindFirstChild(name)
-            if not p then return nil end
-            if p:IsA("BasePart") then return p end
-            return p:FindFirstChildWhichIsA("BasePart", true)
-        end
-        local head, torsoPart = vmPart("head"), vmPart("torso")
+        local head, torsoPart = viewmodelPart(character, "head"), viewmodelPart(character, "torso")
         if torsoPart then
-            local others = { head, vmPart("arm1"), vmPart("arm2"), vmPart("leg1"), vmPart("leg2") }
+            local others = { head, viewmodelPart(character, "arm1"), viewmodelPart(character, "arm2"), viewmodelPart(character, "leg1"), viewmodelPart(character, "leg2") }
             for i = 1, 5 do
-                if others[i] then pl[#pl + 1] = { torsoPart, others[i] } end
+                if others[i] then bonePairs[#bonePairs + 1] = { torsoPart, others[i] } end
             end
         end
-    elseif game.PlaceId == 107950040366711 then
+    elseif game.PlaceId == PLACE_BONE_HITBOXES then
         local found = {}
         for i = 1, #HITBOX_HEAD do
-            local p = character:FindFirstChild(HITBOX_HEAD[i], true)
-            if p and p:IsA("BasePart") then
-                found[HITBOX_HEAD[i]] = p
-                hbHead = hbHead or p
-                rec.parts[#rec.parts + 1] = p
+            local part = character:FindFirstChild(HITBOX_HEAD[i], true)
+            if part and part:IsA("BasePart") then
+                found[HITBOX_HEAD[i]] = part
+                hitboxHead = hitboxHead or part
+                record.parts[#record.parts + 1] = part
             end
         end
         for i = 1, #HITBOX_BODY do
-            local p = character:FindFirstChild(HITBOX_BODY[i], true)
-            if p and p:IsA("BasePart") then
-                found[HITBOX_BODY[i]] = p
-                rec.parts[#rec.parts + 1] = p
+            local part = character:FindFirstChild(HITBOX_BODY[i], true)
+            if part and part:IsA("BasePart") then
+                found[HITBOX_BODY[i]] = part
+                record.parts[#record.parts + 1] = part
             end
         end
-        if #rec.parts == 0 then
-            collectAnyParts(character, rec.parts)
+        if #record.parts == 0 then
+            collectAnyParts(character, record.parts)
         end
-        rec.root = found["Bip001 Spine1"]
-            or hbHead
+        record.root = found["Bip001 Spine1"]
+            or hitboxHead
             or character.PrimaryPart
             or character:FindFirstChildWhichIsA("BasePart", true)
         for i = 1, #HITBOX_BONES do
             local pa, pb = found[HITBOX_BONES[i][1]], found[HITBOX_BONES[i][2]]
-            if pa and pb then pl[#pl + 1] = { pa, pb } end
+            if pa and pb then bonePairs[#bonePairs + 1] = { pa, pb } end
         end
     else
-        rec.isR15 = character:FindFirstChild("UpperTorso") ~= nil
-        local names = rec.isR15 and R15 or R6
+        record.isR15 = character:FindFirstChild("UpperTorso") ~= nil
+        local names = record.isR15 and R15 or R6
         for i = 1, #names do
-            local p = character:FindFirstChild(names[i])
-            if p and p:IsA("BasePart") then rec.parts[#rec.parts + 1] = p end
+            local part = character:FindFirstChild(names[i])
+            if part and part:IsA("BasePart") then record.parts[#record.parts + 1] = part end
         end
-        if #rec.parts == 0 then
-            collectAnyParts(character, rec.parts)
+        if #record.parts == 0 then
+            collectAnyParts(character, record.parts)
         end
-        rec.root = character:FindFirstChild("HumanoidRootPart")
+        record.root = character:FindFirstChild("HumanoidRootPart")
             or character:FindFirstChild("Torso")
             or character:FindFirstChild("UpperTorso")
             or character.PrimaryPart
             or character:FindFirstChildWhichIsA("BasePart", true)
-        local list = rec.isR15 and R15_BONES or R6_BONES
+        local list = record.isR15 and R15_BONES or R6_BONES
         for i = 1, #list do
             local a = character:FindFirstChild(list[i][1])
             local b = character:FindFirstChild(list[i][2])
             if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
-                pl[#pl + 1] = { a, b }
+                bonePairs[#bonePairs + 1] = { a, b }
             end
         end
     end
-    buildBones(rec, pl)
+    buildBones(record, bonePairs)
 
-    rec.adParts = {}
-    for i = 1, #rec.parts do
-        local p = rec.parts[i]
-        if p.Name ~= "HumanoidRootPart" then rec.adParts[#rec.adParts + 1] = p end
+    record.adParts = {}
+    for i = 1, #record.parts do
+        local part = record.parts[i]
+        if part.Name ~= "HumanoidRootPart" then record.adParts[#record.adParts + 1] = part end
     end
 
-    local head = hbHead or character:FindFirstChild("Head") or character:FindFirstChild("head")
+    local head = hitboxHead or character:FindFirstChild("Head") or character:FindFirstChild("head")
     if head then
-        rec.headPart = head:IsA("BasePart") and head or head:FindFirstChildWhichIsA("BasePart", true)
+        record.headPart = head:IsA("BasePart") and head or head:FindFirstChildWhichIsA("BasePart", true)
     else
-        rec.headPart = nil
+        record.headPart = nil
     end
-    rec.scanned = view.time
+    record.scanned = view.time
 end
 
-local function rescan(rec, humanoid, isVM)
-    bindCharacter(rec, rec.character, humanoid or rec.humanoid, isVM)
-end
-
-local function playerName(rec, player, nameType)
+local function playerName(player, nameType)
     if nameType == "Username" then return player.Name end
     if nameType == "Both" then return player.DisplayName .. " (@" .. player.Name .. ")" end
     return player.DisplayName
 end
 
-local function currentArmor(rec, character, options)
+local function currentArmor(character, options)
     if options and type(options.Armor) == "function" then
-        local ok, v = pcall(options.Armor, character)
-        if ok and type(v) == "number" then return v end
+        local ok, value = pcall(options.Armor, character)
+        if ok and type(value) == "number" then return value end
     end
     local armor = character:FindFirstChild("Armor")
     if armor and armor:IsA("NumberValue") and armor.Value > 0 then return armor.Value end
     return 100
 end
 
-local function currentTool(rec, character, options)
+local function currentTool(character, options)
     if options and type(options.Tool) == "function" then
-        local ok, v = pcall(options.Tool, character)
-        if ok and v then return tostring(v) end
+        local ok, value = pcall(options.Tool, character)
+        if ok and value then return tostring(value) end
     end
     local tool = character:FindFirstChildOfClass("Tool")
     return tool and tool.Name or "None"
 end
 
-local function updateFlags(rec, entity, character, humanoid, cfg)
-    local d = rec.d
-    local flags = d.flags
+local function updateFlags(record, entity, character, humanoid, config)
+    local data = record.d
+    local flags = data.flags
     if not flags then
         flags = {}
-        d.flags = flags
+        data.flags = flags
     else
         tclear(flags)
     end
-    if not cfg.Flags then return end
-    local selected = cfg.SelectedFlags
+    if not config.Flags then return end
+    local selected = config.SelectedFlags
     if humanoid then
         if tfind(selected, "Walking") and humanoid.MoveDirection.Magnitude > 0 then
             flags[#flags + 1] = "Walking"
         end
-        local ok, hs = pcall(humanoid.GetState, humanoid)
+        local ok, humanoidState = pcall(humanoid.GetState, humanoid)
         if ok then
-            if tfind(selected, "Jumping") and (hs == Enum.HumanoidStateType.Freefall or hs == Enum.HumanoidStateType.Jumping) then
+            if tfind(selected, "Jumping") and (humanoidState == Enum.HumanoidStateType.Freefall or humanoidState == Enum.HumanoidStateType.Jumping) then
                 flags[#flags + 1] = "Jumping"
             end
-            if tfind(selected, "Swimming") and hs == Enum.HumanoidStateType.Swimming then
+            if tfind(selected, "Swimming") and humanoidState == Enum.HumanoidStateType.Swimming then
                 flags[#flags + 1] = "Swimming"
             end
         end
     end
     for name, custom in pairs(espModule.CustomFlags) do
         if tfind(selected, name) then
-            local ok, res = pcall(custom.Func, entity, character, humanoid)
-            if ok and res then flags[#flags + 1] = name end
+            local ok, result = pcall(custom.Func, entity, character, humanoid)
+            if ok and result then flags[#flags + 1] = name end
         end
     end
 end
 
-local SX = {-1, 1, -1, 1, -1, 1, -1, 1}
-local SY = {-1, -1, 1, 1, -1, -1, 1, 1}
-local SZ = {-1, -1, -1, -1, 1, 1, 1, 1}
-local EDGES = {{1,2},{2,4},{4,3},{3,1},{5,6},{6,8},{8,7},{7,5},{1,5},{2,6},{3,7},{4,8}}
+local SX = { -1, 1, -1, 1, -1, 1, -1, 1 }
+local SY = { -1, -1, 1, 1, -1, -1, 1, 1 }
+local SZ = { -1, -1, -1, -1, 1, 1, 1, 1 }
+local EDGES = { { 1, 2 }, { 2, 4 }, { 4, 3 }, { 3, 1 }, { 5, 6 }, { 6, 8 }, { 8, 7 }, { 7, 5 }, { 1, 5 }, { 2, 6 }, { 3, 7 }, { 4, 8 } }
 local BX, BY, BOK = {}, {}, {}
 local BPX, BPY, BPOK = {}, {}, {}
-local FLAGK = {}
+local FLAG_KEYS = {}
 
 local function dynamicBounds(parts)
     local x1, y1, x2, y2 = huge, huge, -huge, -huge
     local any = false
-    local hw, hh, f = viewW * 0.5, viewH * 0.5, viewF
-    local cc00, cc01, cc02, cc10, cc11, cc12, cc20, cc21, cc22 = c00, c01, c02, c10, c11, c12, c20, c21, c22
-    local cx0, cy0, cz0 = camX, camY, camZ
+    local halfW, halfH, focal = viewW * 0.5, viewH * 0.5, viewF
     for i = 1, #parts do
-        local p = parts[i]
-        if p.Parent then
-            local px, py, pz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = p.CFrame:GetComponents()
-            local size = p.Size
+        local part = parts[i]
+        if part.Parent then
+            local px, py, pz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = part.CFrame:GetComponents()
+            local size = part.Size
             local hx, hy, hz = size.X * 0.5, size.Y * 0.5, size.Z * 0.5
-            local ox, oy, oz = px - cx0, py - cy0, pz - cz0
-            local cx = ox * cc00 + oy * cc10 + oz * cc20
-            local cy = ox * cc01 + oy * cc11 + oz * cc21
-            local cd = -(ox * cc02 + oy * cc12 + oz * cc22)
+            local ox, oy, oz = px - camX, py - camY, pz - camZ
+            local cx = ox * c00 + oy * c10 + oz * c20
+            local cy = ox * c01 + oy * c11 + oz * c21
+            local cd = -(ox * c02 + oy * c12 + oz * c22)
 
-            local ax1 = (r00 * cc00 + r10 * cc10 + r20 * cc20) * hx
-            local ay1 = (r00 * cc01 + r10 * cc11 + r20 * cc21) * hx
-            local ad1 = -(r00 * cc02 + r10 * cc12 + r20 * cc22) * hx
-            local ax2 = (r01 * cc00 + r11 * cc10 + r21 * cc20) * hy
-            local ay2 = (r01 * cc01 + r11 * cc11 + r21 * cc21) * hy
-            local ad2 = -(r01 * cc02 + r11 * cc12 + r21 * cc22) * hy
-            local ax3 = (r02 * cc00 + r12 * cc10 + r22 * cc20) * hz
-            local ay3 = (r02 * cc01 + r12 * cc11 + r22 * cc21) * hz
-            local ad3 = -(r02 * cc02 + r12 * cc12 + r22 * cc22) * hz
+            local ax1 = (r00 * c00 + r10 * c10 + r20 * c20) * hx
+            local ay1 = (r00 * c01 + r10 * c11 + r20 * c21) * hx
+            local ad1 = -(r00 * c02 + r10 * c12 + r20 * c22) * hx
+            local ax2 = (r01 * c00 + r11 * c10 + r21 * c20) * hy
+            local ay2 = (r01 * c01 + r11 * c11 + r21 * c21) * hy
+            local ad2 = -(r01 * c02 + r11 * c12 + r21 * c22) * hy
+            local ax3 = (r02 * c00 + r12 * c10 + r22 * c20) * hz
+            local ay3 = (r02 * c01 + r12 * c11 + r22 * c21) * hz
+            local ad3 = -(r02 * c02 + r12 * c12 + r22 * c22) * hz
 
             for s = 1, 8 do
                 local s1, s2, s3 = SX[s], SY[s], SZ[s]
                 local depth = cd + s1 * ad1 + s2 * ad2 + s3 * ad3
                 if depth >= 0.05 then
-                    local scale = f / depth
-                    local sx = hw + (cx + s1 * ax1 + s2 * ax2 + s3 * ax3) * scale
-                    local sy = hh - (cy + s1 * ay1 + s2 * ay2 + s3 * ay3) * scale
+                    local scale = focal / depth
+                    local sx = halfW + (cx + s1 * ax1 + s2 * ax2 + s3 * ax3) * scale
+                    local sy = halfH - (cy + s1 * ay1 + s2 * ay2 + s3 * ay3) * scale
                     any = true
                     if sx < x1 then x1 = sx end
                     if sy < y1 then y1 = sy end
@@ -2160,51 +2363,54 @@ local function dynamicBounds(parts)
     return x1, y1, x2, y2
 end
 
-local function staticBounds(rec, parts)
-    local root = rec.root
+local function staticBounds(record, parts)
+    local root = record.root
     if not root or not root.Parent then return nil end
     local minY, maxY = huge, -huge
     for i = 1, #parts do
-        local p = parts[i]
-        if p.Parent then
-            local cf, size = p.CFrame, p.Size
-            local ext = abs(cf.RightVector.Y) * size.X * 0.5
-                + abs(cf.UpVector.Y) * size.Y * 0.5
-                + abs(cf.LookVector.Y) * size.Z * 0.5
-            local py = cf.Position.Y
-            if py - ext < minY then minY = py - ext end
-            if py + ext > maxY then maxY = py + ext end
+        local part = parts[i]
+        if part.Parent then
+            local _, py, _, _, _, _, r10, r11, r12 = part.CFrame:GetComponents()
+            local size = part.Size
+            local extent = abs(r10) * size.X * 0.5 + abs(r11) * size.Y * 0.5 + abs(r12) * size.Z * 0.5
+            if py - extent < minY then minY = py - extent end
+            if py + extent > maxY then maxY = py + extent end
         end
     end
     if minY == huge then return nil end
-    local rp = root.Position
-    local tx, ty = project(rp.X, maxY, rp.Z)
-    local bx, by = project(rp.X, minY, rp.Z)
+    local rootPosition = root.Position
+    local tx, ty = project(rootPosition.X, maxY, rootPosition.Z)
+    local bx, by = project(rootPosition.X, minY, rootPosition.Z)
     if not tx or not bx then return nil end
-    local h = by - ty
-    if h < 2 then return nil end
-    local w = h * 0.55
-    local cx = (tx + bx) * 0.5
-    return cx - w * 0.5, ty, cx + w * 0.5, by
+    local height = by - ty
+    if height < 2 then return nil end
+    local width = height * 0.55
+    local centerX = (tx + bx) * 0.5
+    return centerX - width * 0.5, ty, centerX + width * 0.5, by
 end
 
-local function box3D(rec, now)
-    local character, root = rec.character, rec.root
+local function box3D(record, now)
+    local character, root = record.character, record.root
     if not character or not root or not root.Parent then return false end
-    if not rec.bbOff or rec.bbChar ~= character or now - rec.bbAt > 1 then
-        local ok, cf, size = pcall(function() return character:GetBoundingBox() end)
-        if not ok or not cf then return false end
-        rec.bbSize = size
-        rec.bbOff = root.CFrame:ToObjectSpace(cf)
-        rec.bbAt = now
-        rec.bbChar = character
+    if not record.bbOff or record.bbChar ~= character or now - record.bbAt > 1 then
+        local ok, cframe, size = pcall(function() return character:GetBoundingBox() end)
+        if not ok or not cframe then return false end
+        record.bbSize = size
+        record.bbOff = root.CFrame:ToObjectSpace(cframe)
+        record.bbAt = now
+        record.bbChar = character
     end
-    local cf = root.CFrame * rec.bbOff
-    local size = rec.bbSize
+    local cframe = root.CFrame * record.bbOff
+    local size = record.bbSize
     local hx, hy, hz = size.X * 0.5, size.Y * 0.5, size.Z * 0.5
+    local ox, oy, oz, r00, r01, r02, r10, r11, r12, r20, r21, r22 = cframe:GetComponents()
     for s = 1, 8 do
-        local w = cf * v3(hx * SX[s], hy * SY[s], hz * SZ[s])
-        local sx, sy = project(w.X, w.Y, w.Z)
+        local lx, ly, lz = hx * SX[s], hy * SY[s], hz * SZ[s]
+        local sx, sy = project(
+            ox + r00 * lx + r01 * ly + r02 * lz,
+            oy + r10 * lx + r11 * ly + r12 * lz,
+            oz + r20 * lx + r21 * ly + r22 * lz
+        )
         if sx then
             BX[s], BY[s], BOK[s] = sx, sy, true
         else
@@ -2215,22 +2421,22 @@ local function box3D(rec, now)
 end
 
 local GLOW_LAYERS = 4
-local ROT_X = CFrame.Angles(math.rad(90), 0, 0)
+local ROT_X = CFrame.Angles(rad(90), 0, 0)
 
 local function makeAdornEntry(part)
-    local lname = part.Name:lower()
-    local isHead = lname == "head" or (part.Parent and part.Parent.Name:lower() == "head")
+    local lowerName = part.Name:lower()
+    local isHead = lowerName == "head" or (part.Parent and part.Parent.Name:lower() == "head")
     local className = isHead and "CylinderHandleAdornment" or "BoxHandleAdornment"
 
     local glow = {}
     for i = 1, GLOW_LAYERS do
-        local g = newInstance(className)
-        g.Adornee = part
-        g.AlwaysOnTop = true
-        g.ZIndex = GLOW_LAYERS - i + 1
-        if isHead then g.CFrame = ROT_X end
-        g.Parent = state.gui
-        glow[i] = g
+        local layer = newInstance(className)
+        layer.Adornee = part
+        layer.AlwaysOnTop = true
+        layer.ZIndex = GLOW_LAYERS - i + 1
+        if isHead then layer.CFrame = ROT_X end
+        layer.Parent = state.gui
+        glow[i] = layer
     end
 
     local fill = newInstance(className)
@@ -2243,162 +2449,162 @@ local function makeAdornEntry(part)
     return { fill = fill, glow = glow, isHead = isHead, sz = nil, seen = 0 }
 end
 
-local function updateAdornEntry(entry, part, c1, c2, adTr, glowOpacity, tr)
+local function updateAdornEntry(entry, part, color1, color2, adornTransparency, glowOpacity, transparency)
     local fill = entry.fill
-    local sz = part.Size
-    entry.sz = sz
-    local vis = 1 - tr
+    local size = part.Size
+    entry.sz = size
+    local visibility = 1 - transparency
     if entry.isHead then
-        local rad = mmax(sz.X, sz.Z) * 0.52
-        local h = sz.Y * 1.05
-        fill.Radius = rad
+        local radius = mmax(size.X, size.Z) * 0.52
+        local height = size.Y * 1.05
+        fill.Radius = radius
         fill.InnerRadius = 0
-        fill.Height = h
+        fill.Height = height
         for i = 1, GLOW_LAYERS do
-            local g = entry.glow[i]
+            local layer = entry.glow[i]
             local pad = i * 0.055
             local layerScale = (GLOW_LAYERS - i + 1) / GLOW_LAYERS
-            g.Radius = rad + pad
-            g.InnerRadius = 0
-            g.Height = h + pad * 2
-            g.Color3 = c2
-            g.Transparency = 1 - (glowOpacity * layerScale * vis)
-            g.Visible = true
+            layer.Radius = radius + pad
+            layer.InnerRadius = 0
+            layer.Height = height + pad * 2
+            layer.Color3 = color2
+            layer.Transparency = 1 - (glowOpacity * layerScale * visibility)
+            layer.Visible = true
         end
     else
-        fill.Size = sz
+        fill.Size = size
         for i = 1, GLOW_LAYERS do
-            local g = entry.glow[i]
+            local layer = entry.glow[i]
             local pad = i * 0.11
             local layerScale = (GLOW_LAYERS - i + 1) / GLOW_LAYERS
-            g.Size = sz + v3(pad, pad, pad)
-            g.Color3 = c2
-            g.Transparency = 1 - (glowOpacity * layerScale * vis)
-            g.Visible = true
+            layer.Size = size + v3(pad, pad, pad)
+            layer.Color3 = color2
+            layer.Transparency = 1 - (glowOpacity * layerScale * visibility)
+            layer.Visible = true
         end
     end
-    fill.Color3 = c1
-    fill.Transparency = adTr
+    fill.Color3 = color1
+    fill.Transparency = adornTransparency
     fill.Visible = true
 end
 
-local function drawAdornments(rec, cfg, tr)
-    local cs = cfg.ChamsSettings
-    local c1, c2 = cs.Color1, cs.Color2
-    local fillOpacity = 1 - (cfg.AdornmentTransparency or 0.55)
-    local glowOpacity = 1 - (cfg.AdornmentGlowTransparency or 0.78)
-    local adTr = 1 - (fillOpacity * (1 - tr))
+local function drawAdornments(record, config, transparency)
+    local chams = config.ChamsSettings
+    local color1, color2 = chams.Color1, chams.Color2
+    local fillOpacity = 1 - (config.AdornmentTransparency or 0.55)
+    local glowOpacity = 1 - (config.AdornmentGlowTransparency or 0.78)
+    local adornTransparency = 1 - (fillOpacity * (1 - transparency))
 
-    if rec.adornChar ~= rec.character or not rec.adornments then
-        clearAdornments(rec)
-        rec.adornChar = rec.character
-        rec.adornments = {}
-        rec.adDirty = true
-        rec.adScan = nil
+    if record.adornChar ~= record.character or not record.adornments then
+        clearAdornments(record)
+        record.adornChar = record.character
+        record.adornments = {}
+        record.adDirty = true
+        record.adScan = nil
     end
 
-    local dirty = rec.adDirty or rec.adC1 ~= c1 or rec.adC2 ~= c2 or rec.adFill ~= adTr or rec.adGlow ~= glowOpacity or rec.adFade ~= tr
-    local scanChanged = rec.adScan ~= rec.scanned
-    local stamp = rec.adStamp or 0
+    local dirty = record.adDirty or record.adC1 ~= color1 or record.adC2 ~= color2 or record.adFill ~= adornTransparency or record.adGlow ~= glowOpacity or record.adFade ~= transparency
+    local scanChanged = record.adScan ~= record.scanned
+    local stamp = record.adStamp or 0
     if scanChanged then
         stamp += 1
-        rec.adStamp = stamp
-        rec.adScan = rec.scanned
+        record.adStamp = stamp
+        record.adScan = record.scanned
     end
 
-    local adorn = rec.adornments
-    local parts = rec.adParts
+    local adornments = record.adornments
+    local parts = record.adParts
     if parts then
         for i = 1, #parts do
             local part = parts[i]
             if part.Parent then
-                local entry = adorn[part]
+                local entry = adornments[part]
                 if not entry then
                     entry = makeAdornEntry(part)
-                    adorn[part] = entry
+                    adornments[part] = entry
                 end
                 entry.seen = stamp
                 if dirty or entry.sz ~= part.Size then
-                    updateAdornEntry(entry, part, c1, c2, adTr, glowOpacity, tr)
+                    updateAdornEntry(entry, part, color1, color2, adornTransparency, glowOpacity, transparency)
                 end
             end
         end
     end
 
     if scanChanged then
-        for part, entry in pairs(adorn) do
+        for part, entry in pairs(adornments) do
             if entry.seen ~= stamp then
                 entry.fill:Destroy()
-                for _, g in ipairs(entry.glow) do g:Destroy() end
-                adorn[part] = nil
+                for _, layer in ipairs(entry.glow) do layer:Destroy() end
+                adornments[part] = nil
             end
         end
     end
 
-    rec.adDirty = false
-    rec.adC1, rec.adC2, rec.adFill, rec.adGlow, rec.adFade = c1, c2, adTr, glowOpacity, tr
+    record.adDirty = false
+    record.adC1, record.adC2, record.adFill, record.adGlow, record.adFade = color1, color2, adornTransparency, glowOpacity, transparency
 end
 
-local function drawShaderHl(rec, cfg)
-    local keyCol = KEY_COLORS[cfg.ChamsKey or 0]
-    local hl = rec.hl
-    if not hl then
-        hl = newInstance("Highlight")
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.FillTransparency = 0
-        hl.OutlineTransparency = 1
-        hl.Parent = state.gui
-        rec.hl = hl
-        rec.hlKey = nil
+local function drawShaderHighlight(record, config)
+    local keyColor = KEY_COLORS[config.ChamsKey or 0]
+    local highlight = record.hl
+    if not highlight then
+        highlight = newInstance("Highlight")
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.FillTransparency = 0
+        highlight.OutlineTransparency = 1
+        highlight.Parent = state.gui
+        record.hl = highlight
+        record.hlKey = nil
     end
-    if rec.hlKey ~= keyCol then
-        rec.hlKey = keyCol
-        hl.FillColor = keyCol
-        hl.OutlineColor = keyCol
+    if record.hlKey ~= keyColor then
+        record.hlKey = keyColor
+        highlight.FillColor = keyColor
+        highlight.OutlineColor = keyColor
     end
-    if hl.Adornee ~= rec.character then hl.Adornee = rec.character end
-    if not rec.hlOn then
-        hl.Enabled = true
-        rec.hlOn = true
-    end
-end
-
-local function drawFillHl(rec, cfg, tr)
-    local hl = rec.fillHl
-    if not hl then
-        hl = newInstance("Highlight")
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.OutlineTransparency = 1
-        hl.Parent = state.gui
-        rec.fillHl = hl
-        rec.fhFill, rec.fhLine, rec.fhTr = nil, nil, nil
-    end
-    if hl.Adornee ~= rec.character then hl.Adornee = rec.character end
-    if rec.fhFill ~= cfg.BoxFillColor1 then
-        rec.fhFill = cfg.BoxFillColor1
-        hl.FillColor = rec.fhFill
-    end
-    if rec.fhLine ~= cfg.LineColor then
-        rec.fhLine = cfg.LineColor
-        hl.OutlineColor = rec.fhLine
-    end
-    local ft = 1 - ((1 - cfg.BoxFillTransparency) * (1 - tr))
-    if rec.fhTr ~= ft then
-        rec.fhTr = ft
-        hl.FillTransparency = ft
-    end
-    if not rec.fillOn then
-        hl.Enabled = true
-        rec.fillOn = true
+    if highlight.Adornee ~= record.character then highlight.Adornee = record.character end
+    if not record.hlOn then
+        highlight.Enabled = true
+        record.hlOn = true
     end
 end
 
-local LAYOUT_OPTS = { size = 12, flagCount = 0, health = false, armor = false, ratio = 1 }
+local function drawFillHighlight(record, config, transparency)
+    local highlight = record.fillHl
+    if not highlight then
+        highlight = newInstance("Highlight")
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.OutlineTransparency = 1
+        highlight.Parent = state.gui
+        record.fillHl = highlight
+        record.fhFill, record.fhLine, record.fhTr = nil, nil, nil
+    end
+    if highlight.Adornee ~= record.character then highlight.Adornee = record.character end
+    if record.fhFill ~= config.BoxFillColor1 then
+        record.fhFill = config.BoxFillColor1
+        highlight.FillColor = record.fhFill
+    end
+    if record.fhLine ~= config.LineColor then
+        record.fhLine = config.LineColor
+        highlight.OutlineColor = record.fhLine
+    end
+    local fillTransparency = 1 - ((1 - config.BoxFillTransparency) * (1 - transparency))
+    if record.fhTr ~= fillTransparency then
+        record.fhTr = fillTransparency
+        highlight.FillTransparency = fillTransparency
+    end
+    if not record.fillOn then
+        highlight.Enabled = true
+        record.fillOn = true
+    end
+end
 
-local function render(rec, cfg, dist)
-    local parts = rec.parts
+local LAYOUT_OPTIONS = { size = 12, flagCount = 0, health = false, armor = false, ratio = 1 }
+
+local function render(record, config, distance)
+    local parts = record.parts
     if not parts or #parts == 0 then
-        hideRecord(rec)
+        hideRecord(record)
         return
     end
 
@@ -2406,12 +2612,12 @@ local function render(rec, cfg, dist)
 
     local sx1, sy1, sx2, sy2
     if settings.BoxMode == "Static" then
-        sx1, sy1, sx2, sy2 = staticBounds(rec, parts)
+        sx1, sy1, sx2, sy2 = staticBounds(record, parts)
     else
         sx1, sy1, sx2, sy2 = dynamicBounds(parts)
     end
     if not sx1 then
-        hideRecord(rec)
+        hideRecord(record)
         return
     end
 
@@ -2421,12 +2627,12 @@ local function render(rec, cfg, dist)
     local w = mmax(floor(sx2 - sx1 + pad * 2 + 0.5), 8)
     local h = mmax(floor(sy2 - sy1 + pad * 2 + 0.5), 8)
 
-    local box = rec.box
-    local smooth = settings.BoxSmoothing or 0
-    if box.w == 0 or smooth <= 0 or rec.hidden then
+    local box = record.box
+    local smoothing = settings.BoxSmoothing or 0
+    if box.w == 0 or smoothing <= 0 or record.hidden then
         box.x, box.y, box.w, box.h = x, y, w, h
     else
-        local k = 1 - clamp(smooth, 0, 0.95)
+        local k = 1 - clamp(smoothing, 0, 0.95)
         box.x = box.x + (x - box.x) * k
         box.y = box.y + (y - box.y) * k
         box.w = box.w + (w - box.w) * k
@@ -2434,200 +2640,202 @@ local function render(rec, cfg, dist)
     end
     x, y, w, h = floor(box.x + 0.5), floor(box.y + 0.5), floor(box.w + 0.5), floor(box.h + 0.5)
 
-    rec.hidden = false
-    rec.seen = view.time
-    local tr = 1 - view.fade
-    if rec.deathTime > 0 then
-        local age = view.time - rec.deathTime
+    record.hidden = false
+    record.seen = view.time
+    local transparency = 1 - view.fade
+    if record.deathTime > 0 then
+        local age = view.time - record.deathTime
         if age > 1.2 then
-            hideRecord(rec)
+            hideRecord(record)
             return
         end
-        tr = mmin(tr, age / 1.2)
+        transparency = mmin(transparency, age / 1.2)
     end
 
-    local renderer = rec.renderer
+    local renderer = record.renderer
     renderer:Begin()
 
     local textFont = getFont(settings.TextFont)
     local flagsFont = getFont(settings.FlagsFont)
     local healthFont = getFont(settings.HealthFont)
-    local meters = floor(dist + 0.5)
-    if rec.mVal ~= meters then
-        rec.mVal = meters
-        rec.mStr = meters .. "st"
+    local meters = floor(distance + 0.5)
+    if record.mVal ~= meters then
+        record.mVal = meters
+        record.mStr = meters .. "st"
     end
-    local d = rec.d
-    local chamsOn = cfg.Chams and state.shader ~= nil
-    local chamsType = cfg.ChamsType or "Shader"
-    local gradAnimated = settings.TextGradientAnimated
-    local textSize = cfg.TextSize
+    local data = record.d
+    local chamsOn = config.Chams and state.shader ~= nil
+    local chamsType = config.ChamsType or "Shader"
+    local gradientAnimated = settings.TextGradientAnimated
+    local textSize = config.TextSize
 
-    if cfg.BoxFill and cfg.BoxEnabled then
-        if cfg.BoxType == "3D" then
+    if config.BoxFill and config.BoxEnabled then
+        if config.BoxType == "3D" then
             if chamsOn and chamsType == "Shader" then
-                offFill(rec)
+                offFill(record)
             else
-                drawFillHl(rec, cfg, tr)
+                drawFillHighlight(record, config, transparency)
             end
         else
-            offFill(rec)
-            local ang = cfg.BoxFillRotation or 0
-            if cfg.BoxFillSpeed and cfg.BoxFillSpeed ~= 0 then
-                ang = (view.angle * (cfg.BoxFillSpeed / 100) + ang) % 360
+            offFill(record)
+            local angle = config.BoxFillRotation or 0
+            if config.BoxFillSpeed and config.BoxFillSpeed ~= 0 then
+                angle = (view.angle * (config.BoxFillSpeed / 100) + angle) % 360
             end
-            renderer:Fill("boxfill", x, y, w, h, cfg.BoxFillColor1, cfg.BoxFillColor2, ang, 1 - ((1 - cfg.BoxFillTransparency) * (1 - tr)))
+            renderer:Fill("boxfill", x, y, w, h, config.BoxFillColor1, config.BoxFillColor2, angle, 1 - ((1 - config.BoxFillTransparency) * (1 - transparency)))
         end
     else
-        offFill(rec)
+        offFill(record)
     end
 
-    if cfg.Chams then
+    if config.Chams then
         if chamsType == "Adornment" then
-            offHl(rec)
-            drawAdornments(rec, cfg, tr)
+            offHighlight(record)
+            drawAdornments(record, config, transparency)
         elseif chamsType == "Shader" and state.shader then
-            clearAdornments(rec)
-            drawShaderHl(rec, cfg)
+            clearAdornments(record)
+            drawShaderHighlight(record, config)
         else
-            clearAdornments(rec)
-            offHl(rec)
+            clearAdornments(record)
+            offHighlight(record)
         end
     else
-        clearAdornments(rec)
-        offHl(rec)
+        clearAdornments(record)
+        offHighlight(record)
     end
 
-    if cfg.BoxEnabled then
-        if cfg.BoxGlow then
-            renderer:Glow("boxglow", x, y, w, h, cfg.LineColor, 1 - (0.65 * (1 - tr)))
+    if config.BoxEnabled then
+        if config.BoxGlow then
+            renderer:Glow("boxglow", x, y, w, h, config.LineColor, 1 - (0.65 * (1 - transparency)))
         end
 
-        local thick = mmax(1, cfg.Thickness or 1)
-        if cfg.BoxType == "Full" then
-            renderer:Full(x, y, w, h, thick, cfg.LineColor, tr)
-        elseif cfg.BoxType == "3D" then
-            if box3D(rec, view.time) then
-                local lineColor = cfg.LineColor
+        local thick = mmax(1, config.Thickness or 1)
+        if config.BoxType == "Full" then
+            renderer:Full(x, y, w, h, thick, config.LineColor, transparency)
+        elseif config.BoxType == "3D" then
+            if box3D(record, view.time) then
+                local lineColor = config.LineColor
                 for i = 1, 12 do
-                    local e = EDGES[i]
-                    local a, b = e[1], e[2]
+                    local edge = EDGES[i]
+                    local a, b = edge[1], edge[2]
                     if BOK[a] and BOK[b] then
-                        renderer:Line(BX[a], BY[a], BX[b], BY[b], thick, lineColor, lineColor, tr)
+                        renderer:Line(BX[a], BY[a], BX[b], BY[b], thick, lineColor, lineColor, transparency)
                     end
                 end
             end
         else
-            renderer:Corner(x, y, w, h, thick, cfg.LineColor, tr)
+            renderer:Corner(x, y, w, h, thick, config.LineColor, transparency)
         end
     end
 
-    if cfg.HeadDot then
-        local hp = rec.headPart
-        if hp and hp.Parent then
-            local pos = hp.Position
-            local hx, hy = project(pos.X, pos.Y, pos.Z)
+    if config.HeadDot then
+        local headPart = record.headPart
+        if headPart and headPart.Parent then
+            local position = headPart.Position
+            local hx, hy = project(position.X, position.Y, position.Z)
             if hx then
-                renderer:Dot("headdot", hx, hy, cfg.HeadDotSize, cfg.HeadDotColor, cfg.HeadDotOutlineThickness, tr)
+                renderer:Dot("headdot", hx, hy, config.HeadDotSize, config.HeadDotColor, config.HeadDotOutlineThickness, transparency)
             end
         end
     end
 
-    local lo = LAYOUT_OPTS
-    lo.size = textSize
-    lo.flagCount = (cfg.Flags and d.flags) and #d.flags or 0
-    lo.health = cfg.HealthBar and d.health ~= nil
-    lo.armor = cfg.ArmorBar and d.armor ~= nil
-    lo.ratio = d.health or 1
-    local lay = espModule.Layout(cfg, x, y, w, h, lo)
+    local options = LAYOUT_OPTIONS
+    options.size = textSize
+    options.flagCount = (config.Flags and data.flags) and #data.flags or 0
+    options.health = config.HealthBar and data.health ~= nil
+    options.armor = config.ArmorBar and data.armor ~= nil
+    options.ratio = data.health or 1
+    local layout = espModule.Layout(config, x, y, w, h, options)
 
-    if lay.health then
-        local r = lay.health
-        renderer:Bar("health", r.x, r.y, r.w, r.h, d.health, r.vertical, cfg.HealthHigh, cfg.HealthMid, cfg.HealthLow, tr)
-        if lay.healthText then
-            local p = lay.healthText
-            local hCol = espModule.HealthColor(d.health, cfg.HealthHigh, cfg.HealthMid, cfg.HealthLow)
-            renderer:Text("hp", tostring(d.healthValue or 0), p.x, p.y, p.ax, p.ay, healthFont, textSize, hCol, hCol, tr, false)
+    if layout.health then
+        local slot = layout.health
+        local outline = mmax(0, floor(config.HealthBarOutline or 1))
+        renderer:Bar("health", slot.x, slot.y, slot.w, slot.h, data.health, slot.vertical, config.HealthHigh, config.HealthMid, config.HealthLow, transparency, outline)
+        if layout.healthText then
+            local textSlot = layout.healthText
+            local healthColor = espModule.HealthColor(data.health, config.HealthHigh, config.HealthMid, config.HealthLow)
+            renderer:Text("hp", tostring(data.healthValue or 0), textSlot.x, textSlot.y, textSlot.ax, textSlot.ay, healthFont, textSize, healthColor, healthColor, transparency, false)
         end
     end
 
-    if lay.armor then
-        local r = lay.armor
-        local armRatio = clamp(d.armor / 100, 0, 1)
-        renderer:Bar("armor", r.x, r.y, r.w, r.h, armRatio, r.vertical, cfg.ArmorHigh, cfg.ArmorMid, cfg.ArmorLow, tr)
+    if layout.armor then
+        local slot = layout.armor
+        local outline = mmax(0, floor(config.ArmorBarOutline or 1))
+        local ratio = clamp(data.armor / 100, 0, 1)
+        renderer:Bar("armor", slot.x, slot.y, slot.w, slot.h, ratio, slot.vertical, config.ArmorHigh, config.ArmorMid, config.ArmorLow, transparency, outline)
     end
 
-    if lay.name and d.name then
-        local p = lay.name
-        if cfg.Distance and cfg.Names and cfg.DistancePos == "Name" then
-            local nw = renderer:Width("name")
-            local dw = renderer:Width("dist")
+    if layout.name and data.name then
+        local slot = layout.name
+        if config.Distance and config.Names and config.DistancePos == "Name" then
+            local nameWidth = renderer:Width("name")
+            local distWidth = renderer:Width("dist")
             local gap = 4
-            local nx, dxp, nax, dax
-            if p.ax == 0.5 then
-                nx = p.x - (dw + gap) * 0.5
-                dxp = nx + nw * 0.5 + gap
-                nax, dax = 0.5, 0
-            elseif p.ax == 0 then
-                nx = p.x
-                dxp = p.x + nw + gap
-                nax, dax = 0, 0
+            local nameX, distX, nameAnchor, distAnchor
+            if slot.ax == 0.5 then
+                nameX = slot.x - (distWidth + gap) * 0.5
+                distX = nameX + nameWidth * 0.5 + gap
+                nameAnchor, distAnchor = 0.5, 0
+            elseif slot.ax == 0 then
+                nameX = slot.x
+                distX = slot.x + nameWidth + gap
+                nameAnchor, distAnchor = 0, 0
             else
-                nx = p.x - dw - gap
-                dxp = p.x
-                nax, dax = 1, 1
+                nameX = slot.x - distWidth - gap
+                distX = slot.x
+                nameAnchor, distAnchor = 1, 1
             end
-            renderer:Text("name", d.name, nx, p.y, nax, p.ay, textFont, textSize, cfg.NameColor, cfg.NameColor2, tr, gradAnimated)
-            renderer:Text("dist", rec.mStr, dxp, p.y, dax, p.ay, flagsFont, textSize, cfg.DistanceColor, cfg.DistanceColor2, tr, gradAnimated)
+            renderer:Text("name", data.name, nameX, slot.y, nameAnchor, slot.ay, textFont, textSize, config.NameColor, config.NameColor2, transparency, gradientAnimated)
+            renderer:Text("dist", record.mStr, distX, slot.y, distAnchor, slot.ay, flagsFont, textSize, config.DistanceColor, config.DistanceColor2, transparency, gradientAnimated)
         else
-            renderer:Text("name", d.name, p.x, p.y, p.ax, p.ay, textFont, textSize, cfg.NameColor, cfg.NameColor2, tr, gradAnimated)
+            renderer:Text("name", data.name, slot.x, slot.y, slot.ax, slot.ay, textFont, textSize, config.NameColor, config.NameColor2, transparency, gradientAnimated)
         end
     end
 
-    if lay.distance then
-        local p = lay.distance
-        renderer:Text("dist", rec.mStr, p.x, p.y, p.ax, p.ay, flagsFont, textSize, cfg.DistanceColor, cfg.DistanceColor2, tr, gradAnimated)
+    if layout.distance then
+        local slot = layout.distance
+        renderer:Text("dist", record.mStr, slot.x, slot.y, slot.ax, slot.ay, flagsFont, textSize, config.DistanceColor, config.DistanceColor2, transparency, gradientAnimated)
     end
 
-    if lay.tool and d.tool then
-        local p = lay.tool
-        renderer:Text("tool", d.tool, p.x, p.y, p.ax, p.ay, textFont, textSize, cfg.ToolColor, cfg.ToolColor2, tr, gradAnimated)
+    if layout.tool and data.tool then
+        local slot = layout.tool
+        renderer:Text("tool", data.tool, slot.x, slot.y, slot.ax, slot.ay, textFont, textSize, config.ToolColor, config.ToolColor2, transparency, gradientAnimated)
     end
 
-    local flagLines = lay.flagLines
+    local flagLines = layout.flagLines
     for i = 1, #flagLines do
-        local p = flagLines[i]
-        local fk = FLAGK[i]
-        if not fk then
-            fk = "flag" .. i
-            FLAGK[i] = fk
+        local slot = flagLines[i]
+        local flagKey = FLAG_KEYS[i]
+        if not flagKey then
+            flagKey = "flag" .. i
+            FLAG_KEYS[i] = flagKey
         end
-        renderer:Text(fk, d.flags[i], p.x, p.y, p.ax, p.ay, flagsFont, textSize, cfg.FlagColor1, cfg.FlagColor2, tr, gradAnimated)
+        renderer:Text(flagKey, data.flags[i], slot.x, slot.y, slot.ax, slot.ay, flagsFont, textSize, config.FlagColor1, config.FlagColor2, transparency, gradientAnimated)
     end
 
-    if cfg.Tracers then
+    if config.Tracers then
         local fromX, fromY
-        local origin = cfg.TracerOrigin
+        local origin = config.TracerOrigin
         if origin == "Bottom" then
             fromX, fromY = viewW * 0.5, viewH
         elseif origin == "Top" then
             fromX, fromY = viewW * 0.5, 0
         elseif origin == "Mouse" then
-            local m = UserInputService:GetMouseLocation()
-            fromX, fromY = m.X, m.Y
+            local mouse = UserInputService:GetMouseLocation()
+            fromX, fromY = mouse.X, mouse.Y
         else
             fromX, fromY = viewW * 0.5, viewH * 0.5
         end
-        renderer:Line(fromX, fromY, x + w * 0.5, y + h, cfg.TracerThickness or 1, cfg.TracerColor, cfg.TracerColor, tr)
+        renderer:Line(fromX, fromY, x + w * 0.5, y + h, config.TracerThickness or 1, config.TracerColor, config.TracerColor, transparency)
     end
 
-    if cfg.Skeleton and rec.boneParts and dist <= (cfg.SkeletonMaxDistance or 400) and h >= 24 then
-        local bp, bi = rec.boneParts, rec.boneIdx
-        for i = 1, #bp do
-            local part = bp[i]
+    if config.Skeleton and record.boneParts and distance <= (config.SkeletonMaxDistance or 400) and h >= 24 then
+        local boneParts, boneIndices = record.boneParts, record.boneIdx
+        for i = 1, #boneParts do
+            local part = boneParts[i]
             if part.Parent then
-                local pos = part.Position
-                local sx, sy = project(pos.X, pos.Y, pos.Z)
+                local position = part.Position
+                local sx, sy = project(position.X, position.Y, position.Z)
                 if sx then
                     BPX[i], BPY[i], BPOK[i] = sx, sy, true
                 else
@@ -2637,13 +2845,13 @@ local function render(rec, cfg, dist)
                 BPOK[i] = false
             end
         end
-        local th = cfg.SkeletonThickness or 1
-        local ol = h >= 70
-        local sc1, sc2 = cfg.SkeletonColor, cfg.SkeletonColor2
-        for i = 1, #bi, 2 do
-            local a, b = bi[i], bi[i + 1]
+        local thickness = config.SkeletonThickness or 1
+        local outlined = h >= 70
+        local color1, color2 = config.SkeletonColor, config.SkeletonColor2
+        for i = 1, #boneIndices, 2 do
+            local a, b = boneIndices[i], boneIndices[i + 1]
             if BPOK[a] and BPOK[b] then
-                renderer:Line(BPX[a], BPY[a], BPX[b], BPY[b], th, sc1, sc2, tr, ol)
+                renderer:Line(BPX[a], BPY[a], BPX[b], BPY[b], thickness, color1, color2, transparency, outlined)
             end
         end
     end
@@ -2654,12 +2862,12 @@ end
 local function processEntity(entity, isPlayer, options, ownerKey)
     local settings = espModule.Settings
     local now = view.time
-    local rec = state.records[entity]
+    local record = state.records[entity]
 
     local character
     if isPlayer then
         character = entity.Character
-        if game.PlaceId == 107950040366711 then
+        if game.PlaceId == PLACE_BONE_HITBOXES then
             local remote = workspace:FindFirstChild("RemotePlayers")
             local model = remote and (remote:FindFirstChild(entity.DisplayName) or remote:FindFirstChild(entity.Name))
             if model then character = model end
@@ -2668,297 +2876,295 @@ local function processEntity(entity, isPlayer, options, ownerKey)
         character = entity
     end
     if not character or not character:IsA("Model") then
-        if rec then hideRecord(rec) end
+        if record then hideRecord(record) end
         return
     end
 
-    local cfg
+    local config
     if isPlayer then
-        local isTeam = state.teamVal[entity]
-        local at = state.teamAt[entity]
-        if at == nil or now - at > 0.5 then
+        local isTeam = state.teamValue[entity]
+        local checkedAt = state.teamAt[entity]
+        if checkedAt == nil or now - checkedAt > 0.5 then
             isTeam = espModule.IsTeam(entity) and true or false
-            state.teamVal[entity] = isTeam
+            state.teamValue[entity] = isTeam
             state.teamAt[entity] = now
         end
-        cfg = isTeam and settings.Teammate or settings.Enemy
+        config = isTeam and settings.Teammate or settings.Enemy
     else
-        cfg = settings.AI
+        config = settings.AI
     end
-    if options and options.UseEnemy == true then cfg = settings.Enemy end
-    if options and options.UseTeammate == true then cfg = settings.Teammate end
-    if not cfg.Enabled then
-        if rec then hideRecord(rec) end
+    if options and options.UseEnemy == true then config = settings.Enemy end
+    if options and options.UseTeammate == true then config = settings.Teammate end
+    if not config.Enabled then
+        if record then hideRecord(record) end
         return
     end
 
-    if not rec then
-        rec = newRecord(entity)
-        if ownerKey then rec.owner = ownerKey end
-        state.records[entity] = rec
+    if not record then
+        record = newRecord(entity)
+        if ownerKey then record.owner = ownerKey end
+        state.records[entity] = record
     end
-    rec.touched = view.frame
+    record.touched = view.frame
 
     if isPlayer then
-        if now - rec.raidAt > 1 then
-            rec.raidAt = now
+        if now - record.raidAt > 1 then
+            record.raidAt = now
             local inRaid = entity:FindFirstChild("InRaid")
-            rec.raidSkip = inRaid ~= nil and inRaid:IsA("BoolValue") and not inRaid.Value
+            record.raidSkip = inRaid ~= nil and inRaid:IsA("BoolValue") and not inRaid.Value
         end
-        if rec.raidSkip then
-            hideRecord(rec)
+        if record.raidSkip then
+            hideRecord(record)
             return
         end
     end
 
-    local humanoid = rec.humanoid
-    if rec.character ~= character then
+    local humanoid = record.humanoid
+    if record.character ~= character then
         humanoid = character:FindFirstChildOfClass("Humanoid")
-        rec.humAt = now
-        bindCharacter(rec, character, humanoid, false)
-    else
-        if now - rec.scanned > 1.5 then
-            humanoid = character:FindFirstChildOfClass("Humanoid")
-            rec.humAt = now
-            rescan(rec, humanoid, false)
-        elseif (not humanoid or humanoid.Parent ~= character) and now - rec.humAt > 0.5 then
-            humanoid = character:FindFirstChildOfClass("Humanoid")
-            rec.humAt = now
-            rec.humanoid = humanoid
-        end
+        record.humAt = now
+        bindCharacter(record, character, humanoid, false)
+    elseif now - record.scanned > 1.5 then
+        humanoid = character:FindFirstChildOfClass("Humanoid")
+        record.humAt = now
+        bindCharacter(record, character, humanoid, false)
+    elseif (not humanoid or humanoid.Parent ~= character) and now - record.humAt > 0.5 then
+        humanoid = character:FindFirstChildOfClass("Humanoid")
+        record.humAt = now
+        record.humanoid = humanoid
     end
 
     if humanoid and humanoid.Health <= 0 then
-        if rec.deathTime == 0 then
-            rec.deathTime = now
+        if record.deathTime == 0 then
+            record.deathTime = now
         end
-        if now - rec.deathTime > 1.2 then
-            hideRecord(rec)
+        if now - record.deathTime > 1.2 then
+            hideRecord(record)
             return
         end
     else
-        rec.deathTime = 0
+        record.deathTime = 0
     end
 
     if options and type(options.Alive) == "function" then
         local ok, alive = pcall(options.Alive, character)
         if ok and not alive then
-            hideRecord(rec)
+            hideRecord(record)
             return
         end
     end
 
-    local root = rec.root
+    local root = record.root
     if not root then
-        hideRecord(rec)
+        hideRecord(record)
         return
     end
 
-    local rp = root.Position
-    local dx, dy, dz = rp.X - camX, rp.Y - camY, rp.Z - camZ
-    local dist = sqrt(dx * dx + dy * dy + dz * dz)
-    if dist > settings.MaxDistance or -(dx * c02 + dy * c12 + dz * c22) < 0.05 then
-        hideRecord(rec)
+    local rootPosition = root.Position
+    local dx, dy, dz = rootPosition.X - camX, rootPosition.Y - camY, rootPosition.Z - camZ
+    local distance = sqrt(dx * dx + dy * dy + dz * dz)
+    if distance > settings.MaxDistance or -(dx * c02 + dy * c12 + dz * c22) < 0.05 then
+        hideRecord(record)
         return
     end
 
-    local d = rec.d
+    local data = record.d
     if humanoid then
-        d.health = clamp(humanoid.Health / mmax(humanoid.MaxHealth, 1), 0, 1)
-        d.healthValue = floor(humanoid.Health + 0.5)
+        data.health = clamp(humanoid.Health / mmax(humanoid.MaxHealth, 1), 0, 1)
+        data.healthValue = floor(humanoid.Health + 0.5)
     elseif options and type(options.Health) == "function" then
-        local ok, hp, maxHp = pcall(options.Health, character)
-        if ok and type(hp) == "number" then
-            d.health = clamp(hp / mmax(maxHp or 100, 1), 0, 1)
-            d.healthValue = floor(hp + 0.5)
+        local ok, health, maxHealth = pcall(options.Health, character)
+        if ok and type(health) == "number" then
+            data.health = clamp(health / mmax(maxHealth or 100, 1), 0, 1)
+            data.healthValue = floor(health + 0.5)
         else
-            d.health = nil
+            data.health = nil
         end
     else
-        d.health = nil
+        data.health = nil
     end
 
-    if now - rec.infoAt > 0.2 then
-        rec.infoAt = now
-        d.armor = cfg.ArmorBar and currentArmor(rec, character, options) or nil
-        d.tool = cfg.Tool and currentTool(rec, character, options) or nil
-        d.name = nil
-        if cfg.Names then
+    if now - record.infoAt > 0.2 then
+        record.infoAt = now
+        data.armor = config.ArmorBar and currentArmor(character, options) or nil
+        data.tool = config.Tool and currentTool(character, options) or nil
+        data.name = nil
+        if config.Names then
             if options and options.Name ~= nil then
                 local value = options.Name
                 if type(value) == "function" then
-                    local ok, res = pcall(value, character)
-                    value = ok and res or character.Name
+                    local ok, result = pcall(value, character)
+                    value = ok and result or character.Name
                 end
-                d.name = tostring(value)
+                data.name = tostring(value)
             elseif isPlayer then
-                d.name = playerName(rec, entity, cfg.NameType)
+                data.name = playerName(entity, config.NameType)
             else
-                d.name = character.Name
+                data.name = character.Name
             end
         end
-        updateFlags(rec, entity, character, humanoid, cfg)
+        updateFlags(record, entity, character, humanoid, config)
     end
 
-    render(rec, cfg, dist)
+    render(record, config, distance)
 end
 
-local function resolveOwner(rec, pos)
+local function resolveOwner(record, position)
     local now = view.time
-    if rec.lastPos and (pos - rec.lastPos).Magnitude > 15 then
-        rec.owner, rec.verdict, rec.verdictAt = nil, nil, 0
+    if record.lastPos and (position - record.lastPos).Magnitude > 15 then
+        record.owner, record.verdict, record.verdictAt = nil, nil, 0
     end
-    rec.lastPos = pos
+    record.lastPos = position
 
-    local owner = rec.owner
+    local owner = record.owner
     if owner and owner.Parent then
-        local char = owner.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if hrp and (hrp.Position - pos).Magnitude < 12 then return owner end
+        local character = owner.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root and (root.Position - position).Magnitude < 12 then return owner end
     end
-    if now - rec.searchAt < 0.2 then return nil end
-    rec.searchAt = now
+    if now - record.searchAt < 0.2 then return nil end
+    record.searchAt = now
 
-    local best, bestDist = nil, 10
-    for _, plr in ipairs(state.players) do
-        local char = plr.Character
-        local hrp = char and char:FindFirstChild("HumanoidRootPart")
-        if hrp then
-            local dd = (hrp.Position - pos).Magnitude
-            if dd < bestDist then
-                bestDist, best = dd, plr
+    local best, bestDistance = nil, 10
+    for _, player in ipairs(state.players) do
+        local character = player.Character
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local gap = (root.Position - position).Magnitude
+            if gap < bestDistance then
+                bestDistance, best = gap, player
             end
         end
     end
-    rec.owner = best
+    record.owner = best
     return best
 end
 
-local function viewmodelIsTeam(rec, owner)
+local function viewmodelIsTeam(record, owner)
     local now = view.time
     if owner then
         local mine, theirs = getTeamValue(LocalPlayer), getTeamValue(owner)
         if mine ~= nil and theirs ~= nil then
-            rec.verdict = theirs == mine and "team" or "enemy"
-            rec.verdictAt = now
+            record.verdict = theirs == mine and "team" or "enemy"
+            record.verdictAt = now
             return theirs == mine
         end
     end
-    if rec.verdict and now - rec.verdictAt < 2.5 then
-        return rec.verdict == "team"
+    if record.verdict and now - record.verdictAt < 2.5 then
+        return record.verdict == "team"
     end
     return false
 end
 
-local function viewmodelWeapon(vm)
+local function viewmodelWeapon(viewmodel)
     local fallback
-    for _, c in ipairs(vm:GetChildren()) do
-        if c:IsA("Model") then
-            if c:FindFirstChild("Gun") or c:FindFirstChild("StateObject") then return c.Name end
-            fallback = fallback or c.Name
+    for _, child in ipairs(viewmodel:GetChildren()) do
+        if child:IsA("Model") then
+            if child:FindFirstChild("Gun") or child:FindFirstChild("StateObject") then return child.Name end
+            fallback = fallback or child.Name
         end
     end
     return fallback
 end
 
-local function processViewmodel(vm)
+local function processViewmodel(viewmodel)
     local settings = espModule.Settings
     local now = view.time
-    local rec = state.records[vm]
-    if rec then rec.touched = view.frame end
+    local record = state.records[viewmodel]
+    if record then record.touched = view.frame end
 
     if not (settings.Enemy.Enabled or settings.Teammate.Enabled) then
-        if rec then hideRecord(rec) end
+        if record then hideRecord(record) end
         return
     end
 
-    if not rec then
-        rec = newRecord(vm)
-        rec.born = now
-        rec.touched = view.frame
-        state.records[vm] = rec
+    if not record then
+        record = newRecord(viewmodel)
+        record.born = now
+        record.touched = view.frame
+        state.records[viewmodel] = record
     end
 
-    if rec.character ~= vm or not rec.root or not rec.root.Parent then
-        bindCharacter(rec, vm, nil, true)
-    elseif now - rec.scanned > 1.5 then
-        rescan(rec, nil, true)
+    if record.character ~= viewmodel or not record.root or not record.root.Parent then
+        bindCharacter(record, viewmodel, nil, true)
+    elseif now - record.scanned > 1.5 then
+        bindCharacter(record, record.character, record.humanoid, true)
     end
 
-    local root = rec.root
-    if not root or now - rec.born < 0.05 then
-        hideRecord(rec)
+    local root = record.root
+    if not root or now - record.born < 0.05 then
+        hideRecord(record)
         return
     end
 
-    local tp = root.Position
-    local owner = resolveOwner(rec, tp)
+    local targetPosition = root.Position
+    local owner = resolveOwner(record, targetPosition)
 
     if owner then
-        local ownerChar = owner.Character
-        local ownerHum = ownerChar and ownerChar:FindFirstChildOfClass("Humanoid")
-        if ownerHum and ownerHum.Health <= 0 then
-            if rec.deathTime == 0 then
-                rec.deathTime = now
+        local ownerCharacter = owner.Character
+        local ownerHumanoid = ownerCharacter and ownerCharacter:FindFirstChildOfClass("Humanoid")
+        if ownerHumanoid and ownerHumanoid.Health <= 0 then
+            if record.deathTime == 0 then
+                record.deathTime = now
             end
-            if now - rec.deathTime > 1.2 then
-                hideRecord(rec)
+            if now - record.deathTime > 1.2 then
+                hideRecord(record)
                 return
             end
         else
-            rec.deathTime = 0
+            record.deathTime = 0
         end
     end
 
-    local isTeam = viewmodelIsTeam(rec, owner)
-    local cfg = isTeam and settings.Teammate or settings.Enemy
-    if not cfg.Enabled then
-        hideRecord(rec)
+    local isTeam = viewmodelIsTeam(record, owner)
+    local config = isTeam and settings.Teammate or settings.Enemy
+    if not config.Enabled then
+        hideRecord(record)
         return
     end
 
-    local dx, dy, dz = tp.X - camX, tp.Y - camY, tp.Z - camZ
-    local dist = sqrt(dx * dx + dy * dy + dz * dz)
-    if dist <= 1 or dist > settings.MaxDistance or -(dx * c02 + dy * c12 + dz * c22) < 0.05 then
-        hideRecord(rec)
+    local dx, dy, dz = targetPosition.X - camX, targetPosition.Y - camY, targetPosition.Z - camZ
+    local distance = sqrt(dx * dx + dy * dy + dz * dz)
+    if distance <= 1 or distance > settings.MaxDistance or -(dx * c02 + dy * c12 + dz * c22) < 0.05 then
+        hideRecord(record)
         return
     end
 
-    local ownerChar = owner and owner.Character
-    if rec.ownerChar ~= ownerChar then
-        rec.ownerChar = ownerChar
-        rec.ownerHum = ownerChar and ownerChar:FindFirstChildOfClass("Humanoid")
+    local ownerCharacter = owner and owner.Character
+    if record.ownerChar ~= ownerCharacter then
+        record.ownerChar = ownerCharacter
+        record.ownerHum = ownerCharacter and ownerCharacter:FindFirstChildOfClass("Humanoid")
     end
-    local ownerHum = rec.ownerHum
+    local ownerHumanoid = record.ownerHum
 
-    local d = rec.d
-    if ownerHum and ownerHum.Health > 0 then
-        d.health = clamp(ownerHum.Health / mmax(ownerHum.MaxHealth, 1), 0, 1)
-        d.healthValue = floor(ownerHum.Health + 0.5)
+    local data = record.d
+    if ownerHumanoid and ownerHumanoid.Health > 0 then
+        data.health = clamp(ownerHumanoid.Health / mmax(ownerHumanoid.MaxHealth, 1), 0, 1)
+        data.healthValue = floor(ownerHumanoid.Health + 0.5)
     else
-        d.health = nil
-        d.healthValue = nil
+        data.health = nil
+        data.healthValue = nil
     end
 
-    if now - rec.infoAt > 0.2 then
-        rec.infoAt = now
-        d.armor = (cfg.ArmorBar and ownerChar) and currentArmor(rec, ownerChar) or nil
-        d.tool = cfg.Tool and (viewmodelWeapon(vm) or "None") or nil
-        d.name = nil
-        if cfg.Names then
+    if now - record.infoAt > 0.2 then
+        record.infoAt = now
+        data.armor = (config.ArmorBar and ownerCharacter) and currentArmor(ownerCharacter) or nil
+        data.tool = config.Tool and (viewmodelWeapon(viewmodel) or "None") or nil
+        data.name = nil
+        if config.Names then
             if owner then
-                d.name = playerName(rec, owner, cfg.NameType)
-                rec.lastName = d.name
-            elseif rec.lastName then
-                d.name = rec.lastName
+                data.name = playerName(owner, config.NameType)
+                record.lastName = data.name
+            elseif record.lastName then
+                data.name = record.lastName
             else
-                d.name = "Player"
+                data.name = "Player"
             end
         end
-        updateFlags(rec, owner or vm, ownerChar or vm, ownerHum, cfg)
+        updateFlags(record, owner or viewmodel, ownerCharacter or viewmodel, ownerHumanoid, config)
     end
 
-    render(rec, cfg, dist)
+    render(record, config, distance)
 end
 
 local EMPTY = {}
@@ -2966,18 +3172,18 @@ local EMPTY = {}
 local function resolveList(entry)
     local source = entry.Source
     local kind = typeof(source)
-    local function children(inst)
-        if entry.Cache and entry.CacheInst == inst and view.time - entry.CacheAt < 0.5 then return entry.Cache end
-        entry.Cache = inst:GetChildren()
-        entry.CacheInst = inst
+    local function children(instance)
+        if entry.Cache and entry.CacheInst == instance and view.time - entry.CacheAt < 0.5 then return entry.Cache end
+        entry.Cache = instance:GetChildren()
+        entry.CacheInst = instance
         entry.CacheAt = view.time
         return entry.Cache
     end
     if kind == "function" then
-        local ok, res = pcall(source)
+        local ok, result = pcall(source)
         if not ok then return EMPTY end
-        if typeof(res) == "Instance" then return children(res) end
-        if type(res) == "table" then return res end
+        if typeof(result) == "Instance" then return children(result) end
+        if type(result) == "table" then return result end
         return EMPTY
     elseif kind == "Instance" then
         return children(source)
@@ -2990,8 +3196,8 @@ end
 function espModule:RemoveAI(name)
     if not self.CustomAIs[name] then return end
     self.CustomAIs[name] = nil
-    for entity, rec in pairs(state.records) do
-        if rec.owner == name then dropRecord(entity) end
+    for entity, record in pairs(state.records) do
+        if record.owner == name then dropRecord(entity) end
     end
     fireRegistry()
 end
@@ -3018,29 +3224,29 @@ function espModule:RemoveItem(name)
 end
 
 local function setChamHighlight(meta, key, adornee)
-    local hl = meta[key]
-    if not hl then
-        hl = newInstance("Highlight")
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.FillColor = KEY_COLORS[2]
-        hl.FillTransparency = 0
-        hl.OutlineColor = KEY_COLORS[2]
-        hl.OutlineTransparency = 1
-        hl.Parent = state.gui
-        meta[key] = hl
+    local highlight = meta[key]
+    if not highlight then
+        highlight = newInstance("Highlight")
+        highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+        highlight.FillColor = KEY_COLORS[2]
+        highlight.FillTransparency = 0
+        highlight.OutlineColor = KEY_COLORS[2]
+        highlight.OutlineTransparency = 1
+        highlight.Parent = state.gui
+        meta[key] = highlight
     end
-    if hl.Adornee ~= adornee then
-        hl.Adornee = adornee
+    if highlight.Adornee ~= adornee then
+        highlight.Adornee = adornee
     end
-    if not hl.Enabled then hl.Enabled = true end
+    if not highlight.Enabled then highlight.Enabled = true end
 end
 
 local function clearHighlight(meta, key)
-    local hl = meta[key]
-    if hl and hl.Enabled then hl.Enabled = false end
+    local highlight = meta[key]
+    if highlight and highlight.Enabled then highlight.Enabled = false end
 end
 
-local function drawItem(item, name, entry, itemCfg, cfg, limit)
+local function drawItem(item, name, entry, itemConfig, config, limit)
     local meta = state.itemMeta[item]
     if not meta then
         meta = { ckey = {}, posAt = -1, labelAt = -1, contentsAt = -1, label = item.Name }
@@ -3062,16 +3268,16 @@ local function drawItem(item, name, entry, itemCfg, cfg, limit)
         end
     end
 
-    local pos = meta.pos
-    if not pos then
+    local position = meta.pos
+    if not position then
         clearHighlight(meta, "hl")
         return
     end
 
-    local dx, dy, dz = pos.X - camX, pos.Y - camY, pos.Z - camZ
-    local dist = sqrt(dx * dx + dy * dy + dz * dz)
+    local dx, dy, dz = position.X - camX, position.Y - camY, position.Z - camZ
+    local distance = sqrt(dx * dx + dy * dy + dz * dz)
     local sx, sy
-    if dist <= limit then sx, sy = project(pos.X, pos.Y, pos.Z) end
+    if distance <= limit then sx, sy = project(position.X, position.Y, position.Z) end
     if not sx then
         clearHighlight(meta, "hl")
         return
@@ -3079,52 +3285,52 @@ local function drawItem(item, name, entry, itemCfg, cfg, limit)
 
     local settings = espModule.Settings
     local renderer = state.itemRenderer
-    local color = itemCfg.Color
-    local tr = 1 - view.fade
-    local size = cfg.TextSize
-    local meters = floor(dist + 0.5)
+    local color = itemConfig.Color
+    local transparency = 1 - view.fade
+    local size = config.TextSize
+    local meters = floor(distance + 0.5)
 
-    if cfg.ShowNames or cfg.ShowDistance then
-        if cfg.ShowNames and now - meta.labelAt > 1 then
+    if config.ShowNames or config.ShowDistance then
+        if config.ShowNames and now - meta.labelAt > 1 then
             meta.labelAt = now
             local label = item.Name
             local custom = entry.Options.Label
             if type(custom) == "function" then
-                local ok, res = pcall(custom, item)
-                if ok and res then label = tostring(res) end
+                local ok, result = pcall(custom, item)
+                if ok and result then label = tostring(result) end
             elseif custom ~= nil then
                 label = tostring(custom)
             end
             meta.label = label
             meta.text = nil
         end
-        if meta.text == nil or meta.meters ~= meters or meta.showNames ~= cfg.ShowNames or meta.showDistance ~= cfg.ShowDistance then
-            meta.meters, meta.showNames, meta.showDistance = meters, cfg.ShowNames, cfg.ShowDistance
-            if cfg.ShowNames and cfg.ShowDistance then
+        if meta.text == nil or meta.meters ~= meters or meta.showNames ~= config.ShowNames or meta.showDistance ~= config.ShowDistance then
+            meta.meters, meta.showNames, meta.showDistance = meters, config.ShowNames, config.ShowDistance
+            if config.ShowNames and config.ShowDistance then
                 meta.text = meta.label .. " " .. meters .. "st"
-            elseif cfg.ShowNames then
+            elseif config.ShowNames then
                 meta.text = meta.label
             else
                 meta.text = meters .. "st"
             end
         end
-        renderer:Text(item, meta.text, sx, sy - 12, 0.5, 0.5, getFont(cfg.ShowDistance and settings.FlagsFont or settings.TextFont), size, color, color, tr, false)
+        renderer:Text(item, meta.text, sx, sy - 12, 0.5, 0.5, getFont(config.ShowDistance and settings.FlagsFont or settings.TextFont), size, color, color, transparency, false)
     end
 
-    if cfg.ShowContents and type(entry.Options.Contents) == "function" then
+    if config.ShowContents and type(entry.Options.Contents) == "function" then
         if now - meta.contentsAt > 0.5 then
             meta.contentsAt = now
-            local ok, res = pcall(entry.Options.Contents, item)
-            local text = ok and res and tostring(res) or nil
+            local ok, result = pcall(entry.Options.Contents, item)
+            local text = ok and result and tostring(result) or nil
             if text and #text > 60 then text = text:sub(1, 57) .. "..." end
             meta.contents = text
         end
         if meta.contents and meta.contents ~= "" then
-            renderer:Text(meta.ckey, meta.contents, sx, sy + 16, 0.5, 0.5, getFont(settings.TextFont), size - 1, color, color, tr, false)
+            renderer:Text(meta.ckey, meta.contents, sx, sy + 16, 0.5, 0.5, getFont(settings.TextFont), size - 1, color, color, transparency, false)
         end
     end
 
-    if cfg.Chams and state.shader then
+    if config.Chams and state.shader then
         setChamHighlight(meta, "hl", item)
     else
         clearHighlight(meta, "hl")
@@ -3132,17 +3338,17 @@ local function drawItem(item, name, entry, itemCfg, cfg, limit)
 end
 
 local function processItems()
-    local cfg = espModule.Settings.Items
-    local limit = cfg.MaxDistance * 2.81
+    local config = espModule.Settings.Items
+    local limit = config.MaxDistance * 2.81
     state.itemRenderer:Begin()
     for name, entry in pairs(espModule.CustomItems) do
-        local itemCfg = cfg[name]
-        if type(itemCfg) == "table" and itemCfg.Enabled then
+        local itemConfig = config[name]
+        if type(itemConfig) == "table" and itemConfig.Enabled then
             local list = resolveList(entry)
             for i = 1, #list do
                 local item = list[i]
                 if typeof(item) == "Instance" and item.Parent then
-                    drawItem(item, name, entry, itemCfg, cfg, limit)
+                    drawItem(item, name, entry, itemConfig, config, limit)
                 end
             end
         end
@@ -3183,12 +3389,12 @@ local function step()
     use[0] = settings.Enemy.Enabled and settings.Enemy.Chams and settings.Enemy.ChamsType == "Shader"
     use[1] = settings.Teammate.Enabled and settings.Teammate.Chams and settings.Teammate.ChamsType == "Shader"
     use[2] = (settings.AI.Enabled and settings.AI.Chams and settings.AI.ChamsType == "Shader") or (settings.Items.Enabled and settings.Items.Chams)
-    local sig = (use[0] and 1 or 0) + (use[1] and 2 or 0) + (use[2] and 4 or 0)
-    if sig ~= 0 then
+    local signature = (use[0] and 1 or 0) + (use[1] and 2 or 0) + (use[2] and 4 or 0)
+    if signature ~= 0 then
         ensureShader()
         if state.shader then
-            if sig ~= state.useSig or now - state.pushAt > 0.1 then
-                state.useSig = sig
+            if signature ~= state.useSig or now - state.pushAt > 0.1 then
+                state.useSig = signature
                 state.pushAt = now
                 pushSettings()
             end
@@ -3205,10 +3411,10 @@ local function step()
     view.dt = mmin(now - state.last, 0.1)
     state.last = now
 
-    local cam = workspace.CurrentCamera
-    if not cam then return end
+    local camera = workspace.CurrentCamera
+    if not camera then return end
 
-    updateView(cam)
+    updateView(camera)
     view.time = now
     view.frame += 1
     view.angle = (floor(now * 50) * 2) % 360
@@ -3216,16 +3422,18 @@ local function step()
     if anyEntity then
         state.hadEntities = true
 
-        if game.PlaceId == 72920620366355 then
-            if now - state.vmAt > 0.25 then
-                state.vmAt = now
+        if game.PlaceId == PLACE_ATTRIBUTE_TEAMS then
+            if now - state.viewmodelAt > 0.25 then
+                state.viewmodelAt = now
                 local folder = workspace:FindFirstChild("Viewmodels")
-                state.vms = folder and folder:GetChildren() or {}
+                state.viewmodels = folder and folder:GetChildren() or {}
             end
-            local vms = state.vms
-            for i = 1, #vms do
-                local vm = vms[i]
-                if vm.Parent and vm.Name:sub(1, 5) ~= "Local" and vm:IsA("Model") then processViewmodel(vm) end
+            local viewmodels = state.viewmodels
+            for i = 1, #viewmodels do
+                local viewmodel = viewmodels[i]
+                if viewmodel.Parent and viewmodel.Name:sub(1, 5) ~= "Local" and viewmodel:IsA("Model") then
+                    processViewmodel(viewmodel)
+                end
             end
         else
             local list = state.players
@@ -3236,17 +3444,19 @@ local function step()
             for name, entry in pairs(espModule.CustomAIs) do
                 local list = resolveList(entry)
                 for i = 1, #list do
-                    local ent = list[i]
-                    if typeof(ent) == "Instance" and ent.Parent and ent:IsA("Model") then
-                        processEntity(ent, false, entry.Options, name)
+                    local entity = list[i]
+                    if typeof(entity) == "Instance" and entity.Parent and entity:IsA("Model") then
+                        processEntity(entity, false, entry.Options, name)
                     end
                 end
             end
         end
 
         if view.frame % 30 == 0 then
-            for entity, rec in pairs(state.records) do
-                if rec.touched < view.frame - 30 or (now - rec.seen > 30 and rec.hidden) then dropRecord(entity) end
+            for entity, record in pairs(state.records) do
+                if record.touched < view.frame - 30 or (now - record.seen > 30 and record.hidden) then
+                    dropRecord(entity)
+                end
             end
         end
     end
@@ -3269,8 +3479,8 @@ function espModule:Start()
     gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
     local parent
     if typeof(gethui) == "function" then
-        local ok, ui = pcall(gethui)
-        if ok and ui then parent = cloneref(ui) end
+        local ok, container = pcall(gethui)
+        if ok and container then parent = cloneref(container) end
     end
     gui.Parent = parent or cloneref(game:GetService("CoreGui"))
     state.gui = gui
@@ -3278,30 +3488,30 @@ function espModule:Start()
 
     task.spawn(loadFonts)
 
-    for _, plr in ipairs(Players:GetPlayers()) do
-        if plr ~= LocalPlayer then state.players[#state.players + 1] = plr end
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer then state.players[#state.players + 1] = player end
     end
 
-    local function onCharacter(char)
-        local hum = char:WaitForChild("Humanoid", 10)
+    local function onCharacter(character)
+        local humanoid = character:WaitForChild("Humanoid", 10)
         state.dead = false
         view.fade = 1
-        if hum then
-            hum.Died:Connect(function() state.dead = true end)
+        if humanoid then
+            humanoid.Died:Connect(function() state.dead = true end)
         end
     end
     if LocalPlayer.Character then task.spawn(onCharacter, LocalPlayer.Character) end
 
     state.connections[#state.connections + 1] = LocalPlayer.CharacterAdded:Connect(onCharacter)
-    state.connections[#state.connections + 1] = Players.PlayerAdded:Connect(function(plr)
-        if plr ~= LocalPlayer then state.players[#state.players + 1] = plr end
+    state.connections[#state.connections + 1] = Players.PlayerAdded:Connect(function(player)
+        if player ~= LocalPlayer then state.players[#state.players + 1] = player end
     end)
-    state.connections[#state.connections + 1] = Players.PlayerRemoving:Connect(function(plr)
-        local idx = tfind(state.players, plr)
-        if idx then table.remove(state.players, idx) end
-        state.teamVal[plr] = nil
-        state.teamAt[plr] = nil
-        dropRecord(plr)
+    state.connections[#state.connections + 1] = Players.PlayerRemoving:Connect(function(player)
+        local index = tfind(state.players, player)
+        if index then table.remove(state.players, index) end
+        state.teamValue[player] = nil
+        state.teamAt[player] = nil
+        dropRecord(player)
     end)
 
     RunService:BindToRenderStep("CatwareESP", Enum.RenderPriority.Camera.Value + 1, step)
@@ -3311,14 +3521,16 @@ function espModule:Stop()
     if not state.running then return end
     state.running = false
     pcall(function() RunService:UnbindFromRenderStep("CatwareESP") end)
-    for _, conn in ipairs(state.connections) do conn:Disconnect() end
+    for _, connection in ipairs(state.connections) do connection:Disconnect() end
     tclear(state.connections)
     tclear(state.players)
+    for entity in pairs(state.records) do dropRecord(entity) end
     tclear(state.records)
+    for item in pairs(state.itemMeta) do dropItemMeta(item) end
     tclear(state.itemMeta)
-    tclear(state.teamVal)
+    tclear(state.teamValue)
     tclear(state.teamAt)
-    state.vms, state.vmAt = {}, -1
+    state.viewmodels, state.viewmodelAt = {}, -1
     state.hadEntities, state.hadItems, state.dead = false, false, false
     state.useSig = -1
     view.fade = 1
@@ -3348,12 +3560,12 @@ function espModule:IsRunning()
 end
 
 function espModule:UpdateSettings(new)
-    local function merge(dst, src)
-        for k, v in pairs(src) do
-            if type(v) == "table" and type(dst[k]) == "table" then
-                merge(dst[k], v)
+    local function merge(destination, source)
+        for key, value in pairs(source) do
+            if type(value) == "table" and type(destination[key]) == "table" then
+                merge(destination[key], value)
             else
-                dst[k] = v
+                destination[key] = value
             end
         end
     end

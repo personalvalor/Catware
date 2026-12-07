@@ -5067,9 +5067,6 @@ local Settings, config
 local left, right
 local Enemy, Team, Setting
 
-Settings = win:category("Settings")
-config = Settings:tab("UI Settings")
-
 if not isAdoptMeWinter then
     combat = win:category("Combat")
     legit = combat:tab("Legit")
@@ -5090,6 +5087,9 @@ if not isAdoptMeWinter then
         fills = false,
     })
 end
+
+Settings = win:category("Settings")
+config = Settings:tab("UI Settings")
 
 local function getPopupRow(el)
     if type(el) ~= "table" then return nil end

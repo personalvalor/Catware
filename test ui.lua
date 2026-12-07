@@ -5058,27 +5058,38 @@ win.onUnload = function()
     if env and env.Stardust == Stardust then env.Stardust = nil end
 end
 
-local combat = win:category("Combat")
-local legit = combat:tab("Legit")
-local Rage = combat:tab("Rage")
+local isAdoptMeWinter = game.PlaceId == 920587237
 
-local visuals = win:category("Visuals")
-local playersTab = visuals:tab("Players")
-local world = visuals:tab("World")
+local combat, legit, Rage
+local visuals, playersTab, world
+local other, misc
+local Settings, config
+local left, right
+local Enemy, Team, Setting
 
-local other = win:category("Other")
-local misc = other:tab("Misc")
+Settings = win:category("Settings")
+config = Settings:tab("UI Settings")
 
-local Settings = win:category("Settings")
-local config = Settings:tab("UI Settings")
+if not isAdoptMeWinter then
+    combat = win:category("Combat")
+    legit = combat:tab("Legit")
+    Rage = combat:tab("Rage")
 
-local left = playersTab:column("left")
-local right = playersTab:column("right")
+    visuals = win:category("Visuals")
+    playersTab = visuals:tab("Players")
+    world = visuals:tab("World")
 
-local Enemy, Team, Setting = left:multi_section({
-    names = {"Enemy", "Team", "Settings"},
-    fills = false,
-})
+    other = win:category("Other")
+    misc = other:tab("Misc")
+
+    left = playersTab:column("left")
+    right = playersTab:column("right")
+
+    Enemy, Team, Setting = left:multi_section({
+        names = {"Enemy", "Team", "Settings"},
+        fills = false,
+    })
+end
 
 local function getPopupRow(el)
     if type(el) ~= "table" then return nil end
@@ -5258,8 +5269,10 @@ local function addESPSection(sec, tbl, prefix)
     sec:slider({name = "Text Size", min = 8, max = 20, default = tbl.TextSize, interval = 1, flag = prefix.."_textsize", callback = function(v) tbl.TextSize = v end})
 end
 
-addESPSection(Enemy, ESP.Settings.Enemy, "enemy")
-addESPSection(Team, ESP.Settings.Teammate, "team")
+if not isAdoptMeWinter then
+    addESPSection(Enemy, ESP.Settings.Enemy, "enemy")
+    addESPSection(Team, ESP.Settings.Teammate, "team")
+end
 
 local FONT_LOOKUP = {}
 local fontList = {}
@@ -5312,18 +5325,20 @@ local function ensureFont(name)
     return false
 end
 
-ensureFont(ESP.Settings.TextFont or "Tahoma")
-ensureFont(ESP.Settings.FlagsFont or "Tahoma")
-ensureFont(ESP.Settings.HealthFont or "Tahoma")
+if not isAdoptMeWinter then
+    ensureFont(ESP.Settings.TextFont or "Tahoma")
+    ensureFont(ESP.Settings.FlagsFont or "Tahoma")
+    ensureFont(ESP.Settings.HealthFont or "Tahoma")
 
-Setting:dropdown({name = "Box Mode", items = {"Dynamic", "Static"}, default = ESP.Settings.BoxMode or "Dynamic", flag = "esp_box_mode", callback = function(v) ESP.Settings.BoxMode = v end})
-Setting:slider({name = "Box Smoothing", min = 0, max = 0.9, default = ESP.Settings.BoxSmoothing or 0, interval = 0.05, flag = "esp_box_smoothing", callback = function(v) ESP.Settings.BoxSmoothing = v end})
-Setting:slider({name = "Max Distance", min = 100, max = 3000, default = ESP.Settings.MaxDistance, interval = 50, flag = "esp_max_distance", callback = function(v) ESP.Settings.MaxDistance = v end})
-Setting:dropdown({name = "Text Font", items = fontList, default = ESP.Settings.TextFont or "Tahoma", flag = "esp_text_font", callback = function(v) ensureFont(v) ESP.Settings.TextFont = v end})
-Setting:dropdown({name = "Flags Font", items = fontList, default = ESP.Settings.FlagsFont or "Tahoma", flag = "esp_flags_font", callback = function(v) ensureFont(v) ESP.Settings.FlagsFont = v end})
-Setting:dropdown({name = "Health Font", items = fontList, default = ESP.Settings.HealthFont or "Tahoma", flag = "esp_health_font", callback = function(v) ensureFont(v) ESP.Settings.HealthFont = v end})
-Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, default = ESP.Settings.TextGradientAnimated and "Animated" or "Static", flag = "esp_text_gradient", callback = function(v) ESP.Settings.TextGradientAnimated = (v == "Animated") end})
-Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
+    Setting:dropdown({name = "Box Mode", items = {"Dynamic", "Static"}, default = ESP.Settings.BoxMode or "Dynamic", flag = "esp_box_mode", callback = function(v) ESP.Settings.BoxMode = v end})
+    Setting:slider({name = "Box Smoothing", min = 0, max = 0.9, default = ESP.Settings.BoxSmoothing or 0, interval = 0.05, flag = "esp_box_smoothing", callback = function(v) ESP.Settings.BoxSmoothing = v end})
+    Setting:slider({name = "Max Distance", min = 100, max = 3000, default = ESP.Settings.MaxDistance, interval = 50, flag = "esp_max_distance", callback = function(v) ESP.Settings.MaxDistance = v end})
+    Setting:dropdown({name = "Text Font", items = fontList, default = ESP.Settings.TextFont or "Tahoma", flag = "esp_text_font", callback = function(v) ensureFont(v) ESP.Settings.TextFont = v end})
+    Setting:dropdown({name = "Flags Font", items = fontList, default = ESP.Settings.FlagsFont or "Tahoma", flag = "esp_flags_font", callback = function(v) ensureFont(v) ESP.Settings.FlagsFont = v end})
+    Setting:dropdown({name = "Health Font", items = fontList, default = ESP.Settings.HealthFont or "Tahoma", flag = "esp_health_font", callback = function(v) ensureFont(v) ESP.Settings.HealthFont = v end})
+    Setting:dropdown({name = "Text Gradient", items = {"Static", "Animated"}, default = ESP.Settings.TextGradientAnimated and "Animated" or "Static", flag = "esp_text_gradient", callback = function(v) ESP.Settings.TextGradientAnimated = (v == "Animated") end})
+    Setting:slider({name = "Refresh Rate", min = 60, max = 240, default = ESP.Settings.RefreshRate, flag = "esp_refresh_rate", callback = function(v) ESP.Settings.RefreshRate = v end})
+end
 
 if game.PlaceId == 13197060622 then
     local PlaceFlags = {"Scoped", "Reloading", "Planting", "Defusing"}
@@ -5381,11 +5396,19 @@ if game.PlaceId == 13197060622 then
     end
 end
 
-right:preview({ name = "Preview" })
+if not isAdoptMeWinter then
+    right:preview({ name = "Preview" })
+end
+
 win:configTab(config)
 
-playersTab:open()
-ESP:Start()
+if not isAdoptMeWinter then
+    playersTab:open()
+    ESP:Start()
+else
+    ESP:Stop()
+end
+
 win:notify({ title = "Stardust", text = "Loaded successfully.", kind = "success" })
 
 if typeof(setfpscap) == "function" then setfpscap(0) end

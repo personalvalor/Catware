@@ -5091,6 +5091,15 @@ end
 Settings = win:category("Settings")
 config = Settings:tab("UI Settings")
 
+pcall(function()
+	for _, key in ipairs({ "frame", "button", "holder", "container" }) do
+		local inst = Settings[key]
+		if typeof(inst) == "Instance" and inst:IsA("GuiObject") then
+			inst.LayoutOrder = 100
+		end
+	end
+end)
+
 local function getPopupRow(el)
     if type(el) ~= "table" then return nil end
     if typeof(el.row) == "Instance" and el.row:IsA("GuiObject") then return el.row end

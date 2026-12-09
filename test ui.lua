@@ -1261,7 +1261,7 @@ function Library.new(opts)
     grip.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             resizing = true
-            rStart = i.Position
+            rStart = self:pointer(i)
             rSize = self.size
             self:closePopups()
             paintGrip()
@@ -1275,7 +1275,7 @@ function Library.new(opts)
     end)
     self:connect(UIS.InputChanged, function(i)
         if resizing and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-            local d = i.Position - rStart
+           	local d = self:pointer(i) - rStart
             local gs = self:guiSize()
             local p = self.root.AbsolutePosition - self.gui.AbsolutePosition
             local extraNow = self.sideExpanded and extra or 0
@@ -1442,30 +1442,6 @@ function Library:place(anchor, w, h, alignRight)
         y = clamp(gs.Y - h - 2, 2, math.max(2, gs.Y - h - 2))
     end
     return off(x, y)
-end
-
-function Library:drag(handle, target)
-    local dragging, startInput, startPos = false, nil, nil
-    handle.InputBegan:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            dragging, startInput, startPos = true, i.Position, target.Position
-            self:closePopups()
-        end
-    end)
-    handle.InputEnded:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
-            dragging = false
-        end
-    end)
-    self:connect(UIS.InputChanged, function(i)
-        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
-            local d = i.Position - startInput
-            local vp = self:guiSize()
-            local x = clamp(startPos.X.Offset + d.X, 0, math.max(0, vp.X - target.AbsoluteSize.X))
-            local y = clamp(startPos.Y.Offset + d.Y, 0, math.max(0, vp.Y - target.AbsoluteSize.Y))
-            target.Position = off(x, y)
-        end
-    end)
 end
 
 function Library:guard(sf)
@@ -3183,7 +3159,7 @@ function Column:preview(o)
             if not hitCenter[key] then return end
             dragEl = key
             dragPrefix = last
-            dragStartMouse = UIS:GetMouseLocation()
+            dragStartMouse = lib:mouse()
             dragStartCenter = hitCenter[key]
         end)
         b.MouseButton2Click:Connect(resetLayout)
@@ -3191,7 +3167,7 @@ function Column:preview(o)
 
     rotBtn.MouseButton1Down:Connect(function()
         dragging = true
-        lastX = UIS:GetMouseLocation().X
+        lastX = lib:mouse().X
         lastDrag = tick()
     end)
     rotBtn.MouseButton2Click:Connect(resetLayout)
@@ -4073,7 +4049,7 @@ function Column:preview(o)
         end
 
         if dragging then
-            local mx = UIS:GetMouseLocation().X
+            local mx = lib:mouse().X
             rot = rot + (mx - lastX) * 0.012
             lastX = mx
             lastDrag = tick()
@@ -4469,7 +4445,7 @@ function Column:preview(o)
         end
 
         if dragEl and elems[dragEl] and dragStartCenter then
-            local mp = UIS:GetMouseLocation()
+            local mp = lib:mouse()
             local vx = dragStartCenter.X + (mp.X - dragStartMouse.X)
             local vy = dragStartCenter.Y + (mp.Y - dragStartMouse.Y)
 
@@ -4919,6 +4895,8 @@ function Library:configTab(tab)
             callback = function(c) Theme.set(key, c) end,
         })
     end
+
+	lib:uiTypeControls(menuSec)
 
     menuSec:label("Menu Key"):keybind({
         flag = "__menu_key", key = lib.toggleKey, mode = "Always",

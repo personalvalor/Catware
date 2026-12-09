@@ -5047,6 +5047,315 @@ function Library:configTab(tab)
     end)
 end
 
+local CANVAS_W, CANVAS_H, PIXELS_PER_STUD = 1000, 700, 200
+local UI_TYPES = { "Screen", "3D World", "3D Head-Locked" }
+
+function Library:pointer(i)
+    if self.mode3d then return self:mouse() end
+    return v2(i.Position.X, i.Position.Y)
+end
+
+function Library:drag(handle, target)
+    local dragging, startPoint, startPos = false, nil, nil
+    handle.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging, startPoint, startPos = true, self:pointer(i), target.Position
+            self:closePopups()
+        end
+    end)
+    handle.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+    self:connect(UIS.InputChanged, function(i)
+        if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+            local d = self:pointer(i) - startPoint
+            local vp = self:guiSize()
+            local x = clamp(startPos.X.Offset + d.X, 0, math.max(0, vp.X - target.AbsoluteSize.X))
+            local y = clamp(startPos.Y.Offset + d.Y, 0, math.max(0, vp.Y - target.AbsoluteSize.Y))
+            target.Position = off(x, y)
+        end
+    end)
+end
+
+local baseMouse = Library.mouse
+function Library:mouse()
+    if not self.mode3d or not self.part then return baseMouse(self) end
+    local cam = Workspace.CurrentCamera
+    if not cam then return self.lastMouse3d end
+    local m = UIS:GetMouseLocation()
+    local ray = cam:ViewportPointToRay(m.X, m.Y)
+    local cf = self.part.CFrame
+    local n = cf.LookVector
+    local denom = ray.Direction:Dot(n)
+    if math.abs(denom) > 1e-5 then
+        local t = (cf.Position - ray.Origin):Dot(n) / denom
+        if t > 0 then
+            local rel = cf:PointToObjectSpace(ray.Origin + ray.Direction * t)
+            local sz = self.part.Size
+            self.lastMouse3d = v2((0.5 - rel.X / sz.X) * CANVAS_W, (0.5 - rel.Y / sz.Y) * CANVAS_H)
+        end
+    end
+    return self.lastMouse3d
+end
+
+local baseCalibrate = Library.calibrate
+function Library:calibrate(obj)
+    if self.mode3d then return end
+    baseCalibrate(self, obj)
+end
+
+local baseUnload = Library.unload
+function Library:unload()
+    pcall(function() self.part:Destroy() end)
+    pcall(function() self.surface:Destroy() end)
+    baseUnload(self)
+    pcall(function() self.screen:Destroy() end)
+end
+
+function Library:placeInFront()
+    local cam = Workspace.CurrentCamera
+    if not cam or not self.part then return end
+    self.partCF = cam.CFrame * CFrame.new(0, 0, -self.d3.distance) * CFrame.Angles(0, math.pi, 0)
+    self.part.CFrame = self.partCF
+end
+
+function Library:applyFx()
+    local on = self.mode3d
+    local fx = self.d3.fx
+    self.vr.backdrop.Visible = on and fx.Backdrop == true
+    self.vr.lens.Visible = on and fx.Lens == true
+    self.vr.scan.Visible = on and fx.Scanlines == true
+    if not on or fx.Pointer ~= true then self.pointerFrame.Visible = false end
+end
+
+function Library:setUiType(t)
+    if t ~= "3D World" and t ~= "3D Head-Locked" then t = "Screen" end
+    if self.uiType == t then return end
+    self:closePopups()
+    local was3d = self.mode3d
+    self.uiType = t
+    self.mode3d = t ~= "Screen"
+    if self.mode3d then
+        if not was3d then
+            self.savedPos = self.root.Position
+            self.part.Parent = Workspace.CurrentCamera
+            self.stage.Parent = self.surface
+            self.root.Position = off(floor((CANVAS_W - self.size.X) / 2), floor((CANVAS_H - self.size.Y) / 2))
+        end
+        self.partCF = nil
+        if t == "3D World" then self:placeInFront() end
+    else
+        self.stage.Parent = self.screen
+        self.part.Parent = nil
+        self.surface.Enabled = false
+        self.pointerFrame.Visible = false
+        if self.savedPos then self.root.Position = self.savedPos end
+    end
+    self:applyFx()
+    if self.uiTypeHook then pcall(self.uiTypeHook, t) end
+end
+
+function Library:uiTypeControls(sec)
+    local lib = self
+    local rows = {}
+
+    sec:dropdown({
+        name = "UI Type", flag = "ui_type", items = UI_TYPES, default = "Screen",
+        callback = function(v) lib:setUiType(v) end,
+    })
+
+    rows[#rows + 1] = sec:slider({
+        name = "3D Distance", flag = "ui_3d_distance", min = 3, max = 20, default = 7, interval = 0.5,
+        callback = function(v)
+            lib.d3.distance = v
+            if lib.uiType == "3D World" then lib:placeInFront() end
+        end,
+    })
+    rows[#rows + 1] = sec:slider({
+        name = "3D Scale", flag = "ui_3d_scale", min = 0.5, max = 2.5, default = 1.2, interval = 0.05,
+        callback = function(v) lib.d3.scale = v end,
+    })
+    local smoothRow = sec:slider({
+        name = "3D Follow Smoothing", flag = "ui_3d_smooth", min = 0, max = 1, default = 0.6, interval = 0.05,
+        callback = function(v) lib.d3.smooth = v end,
+    })
+    rows[#rows + 1] = sec:dropdown({
+        name = "VR Effects", flag = "ui_3d_fx", multi = true,
+        items = { "Lens", "Scanlines", "Backdrop", "Pointer" },
+        default = { "Lens", "Scanlines", "Backdrop", "Pointer" },
+        callback = function(sel)
+            local set = {}
+            for _, x in ipairs(sel or {}) do set[x] = true end
+            lib.d3.fx = {
+                Lens = set.Lens == true, Scanlines = set.Scanlines == true,
+                Backdrop = set.Backdrop == true, Pointer = set.Pointer == true,
+            }
+            lib:applyFx()
+        end,
+    })
+    local placeBtn = sec:button({ name = "Place Panel Here", callback = function() lib:placeInFront() end })
+
+    local function sync(t)
+        local on = t ~= "Screen"
+        for _, r in ipairs(rows) do r.setDisabled(not on) end
+        smoothRow.setDisabled(t ~= "3D Head-Locked")
+        placeBtn.setDisabled(t ~= "3D World")
+    end
+    self.uiTypeHook = sync
+    sync(self.uiType)
+end
+
+local function setup3d(self)
+    local screen = self.gui
+    self.screen = screen
+    self.canvas = v2(CANVAS_W, CANVAS_H)
+    self.uiType = "Screen"
+    self.mode3d = false
+    self.partCF = nil
+    self.savedPos = nil
+    self.lastMouse3d = v2(0, 0)
+    self.d3 = {
+        distance = 7, scale = 1.2, smooth = 0.6,
+        fx = { Lens = true, Scanlines = true, Backdrop = true, Pointer = true },
+    }
+
+    local stage = new("Frame", { Parent = screen, Size = dim2(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 0 })
+    local keep = {
+        [self.watermarkFrame] = true, [self.kbListFrame] = true,
+        [self.notifHolder] = true, [stage] = true,
+    }
+    for _, c in ipairs(screen:GetChildren()) do
+        if not keep[c] then c.Parent = stage end
+    end
+    self.stage = stage
+    self.gui = stage
+
+    local part = Instance.new("Part")
+    part.Name = HttpService:GenerateGUID(false)
+    part.Anchored = true
+    part.CanCollide = false
+    part.CanTouch = false
+    part.CanQuery = false
+    part.CastShadow = false
+    part.Transparency = 1
+    part.Size = Vector3.new(CANVAS_W / PIXELS_PER_STUD, CANVAS_H / PIXELS_PER_STUD, 0.05)
+    self.part = part
+
+    local surface = Instance.new("SurfaceGui")
+    surface.Name = HttpService:GenerateGUID(false)
+    surface.Face = Enum.NormalId.Front
+    surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+    surface.CanvasSize = v2(CANVAS_W, CANVAS_H)
+    surface.AlwaysOnTop = true
+    surface.LightInfluence = 0
+    surface.Brightness = 1.4
+    surface.ResetOnSpawn = false
+    surface.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    surface.Active = true
+    surface.Enabled = false
+    surface.Adornee = part
+    surface.Parent = lp:FindFirstChildOfClass("PlayerGui") or getParent()
+    self.surface = surface
+
+    local backdrop = new("Frame", {
+        Parent = stage, Size = dim2(1, 0, 1, 0), BackgroundColor3 = T("preview"),
+        BackgroundTransparency = 0.35, ZIndex = 0, Visible = false,
+    })
+    new("UICorner", { Parent = backdrop, CornerRadius = dim(0, 56) })
+    new("UIGradient", {
+        Parent = backdrop, Rotation = 90,
+        Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(0.5, 0.45), NumberSequenceKeypoint.new(1, 0.1),
+        }),
+    })
+    stroke(backdrop, "accent", 2)
+
+    local lens = new("Frame", {
+        Parent = stage, Position = off(22, 22), Size = dim2(1, -44, 1, -44),
+        BackgroundTransparency = 1, ZIndex = 500, Visible = false,
+    })
+    new("UICorner", { Parent = lens, CornerRadius = dim(0, 64) })
+    new("UIStroke", {
+        Parent = lens, Color = rgb(0, 0, 0), Thickness = 44, Transparency = 0.2,
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border, LineJoinMode = Enum.LineJoinMode.Round,
+    })
+    local rim = new("Frame", { Parent = lens, Size = dim2(1, 0, 1, 0), BackgroundTransparency = 1, ZIndex = 501 })
+    new("UICorner", { Parent = rim, CornerRadius = dim(0, 64) })
+    stroke(rim, "accent", 1)
+
+    local scan = new("Frame", {
+        Parent = stage, Size = dim2(1, 0, 1, 0), BackgroundTransparency = 1,
+        ZIndex = 490, Visible = false, ClipsDescendants = true,
+    })
+    for y = 0, CANVAS_H, 8 do
+        new("Frame", {
+            Parent = scan, Position = off(0, y), Size = dim2(1, 0, 0, 1),
+            BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.9,
+        })
+    end
+
+    local pointerFrame = new("Frame", {
+        Parent = stage, AnchorPoint = v2(0.5, 0.5), Size = off(16, 16),
+        BackgroundTransparency = 1, ZIndex = 600, Visible = false,
+    })
+    new("UICorner", { Parent = pointerFrame, CornerRadius = dim(1, 0) })
+    stroke(pointerFrame, "accent", 2)
+    local dot = new("Frame", {
+        Parent = pointerFrame, AnchorPoint = v2(0.5, 0.5), Position = dim2(0.5, 0, 0.5, 0),
+        Size = off(4, 4), BackgroundColor3 = WHITE, ZIndex = 601,
+    })
+    new("UICorner", { Parent = dot, CornerRadius = dim(1, 0) })
+
+    self.vr = { backdrop = backdrop, lens = lens, scan = scan }
+    self.pointerFrame = pointerFrame
+
+    self:connect(RunService.RenderStepped, function(dt)
+        local active = self.mode3d and self.root.Visible
+        if self.surface.Enabled ~= active then self.surface.Enabled = active end
+        if not self.mode3d then return end
+
+        local cam = Workspace.CurrentCamera
+        if not cam then return end
+        if self.part.Parent ~= cam then self.part.Parent = cam end
+
+        local d = self.d3
+        local sz = Vector3.new(CANVAS_W / PIXELS_PER_STUD * d.scale, CANVAS_H / PIXELS_PER_STUD * d.scale, 0.05)
+        if self.part.Size ~= sz then self.part.Size = sz end
+
+        if self.uiType == "3D Head-Locked" then
+            local t = os.clock()
+            local target = cam.CFrame * CFrame.new(0, 0, -d.distance) * CFrame.Angles(0, math.pi, 0)
+            local cur = self.partCF
+            if cur then
+                local alpha = 1 - math.exp(-dt * (28 - 25 * d.smooth))
+                cur = cur:Lerp(target, alpha)
+            else
+                cur = target
+            end
+            self.partCF = cur
+            self.part.CFrame = cur * CFrame.Angles(math.sin(t * 0.7) * 0.003, math.sin(t * 0.5) * 0.004, 0)
+        else
+            if not self.partCF then self:placeInFront() end
+            self.part.CFrame = self.partCF
+        end
+
+        local m = self:mouse()
+        local inside = m.X >= 0 and m.X <= CANVAS_W and m.Y >= 0 and m.Y <= CANVAS_H
+        local show = d.fx.Pointer == true and inside and self.root.Visible
+        if self.pointerFrame.Visible ~= show then self.pointerFrame.Visible = show end
+        if show then self.pointerFrame.Position = off(m.X, m.Y) end
+    end)
+end
+
+local baseNew = Library.new
+function Library.new(opts)
+    local self = baseNew(opts)
+    setup3d(self)
+    return self
+end
+
 local ESP = loadstring(game:HttpGet("https://raw.githubusercontent.com/personalvalor/Catware/refs/heads/main/EspLibrary.lua"))()
 
 local win = Library.new({

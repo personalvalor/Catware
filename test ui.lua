@@ -5138,7 +5138,9 @@ local function addESPSection(sec, tbl, prefix)
     fill:colorpicker({flag = prefix.."_boxfill_c2", color = tbl.BoxFillColor2, callback = function(c) tbl.BoxFillColor2 = c end})
     local fillPop = fill:gear({title = "Box Fill Options"})
     fillPop:slider({name = "Fill Transparency", min = 0, max = 1, default = tbl.BoxFillTransparency, interval = 0.05, flag = prefix.."_boxfill_trans", callback = function(v) tbl.BoxFillTransparency = v end})
-
+	fillPop:slider({name = "Box Fill Rotation ", min = 0, max = 360, default = tbl.BoxFillRotation, interval = 1, flag = prefix.."_boxfill_rotation", callback = function(v) tbl.BoxFillRotation = v end})
+	fillPop:slider({name = "Box Fill Speed ", min = 0, max = 10, default = tbl.BoxFillSpeed, interval = 0.25, flag = prefix.."_boxfill_speed", callback = function(v) tbl.BoxFillSpeed = v end})
+	
     local cs = tbl.ChamsSettings
     local chams = sec:toggle({name = "Chams", risky = true, default = tbl.Chams, flag = prefix.."_chams", callback = function(v) tbl.Chams = v end})
     chams:colorpicker({flag = prefix.."_chams_c1", color = cs.Color1, callback = function(c) cs.Color1 = c end})

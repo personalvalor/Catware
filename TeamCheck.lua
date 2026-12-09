@@ -21,7 +21,8 @@ local GameNames = {
     [13197060622] = "Strike Force",
     [72920620366355] = "Operation One",
     [122947932880352] = "Miami Crime RP",
-    [107950040366711] = "Voxel Gun"
+    [107950040366711] = "Voxel Gun",
+    [106029229464386] = "Rob Rush"
 }
 
 local currentGame = GameNames[game.PlaceId] or "Unknown"
@@ -197,7 +198,15 @@ local IsTeam = function(plr)
 
     if currentGame == "Miami Crime RP" then
         return LocalPlayer:GetAttribute("Faction") == plr:GetAttribute("Faction")
-    end    
+    end  
+
+    if currentGame == "Rob Rush" then
+        if plr:GetAttribute("RRParty") and LocalPlayer:GetAttribute("RRParty") then
+            return LocalPlayer:GetAttribute("RRParty") == plr:GetAttribute("RRParty")
+        else
+            return false
+        end
+    end  
 
     return plr.Team == LocalPlayer.Team
 end

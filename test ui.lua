@@ -1,4 +1,4 @@
-print('3')
+print('4')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -5029,6 +5029,52 @@ local CANVAS_W, CANVAS_H, PIXELS_PER_STUD = 1000, 700, 200
 local REF_DIST = 7
 local UI_TYPES = { "Screen", "3D World" }
 
+local ARROW = {
+    "X...........",
+    "XX..........",
+    "XWX.........",
+    "XWWX........",
+    "XWWWX.......",
+    "XWWWWX......",
+    "XWWWWWX.....",
+    "XWWWWWWX....",
+    "XWWWWWWWX...",
+    "XWWWWWWWWX..",
+    "XWWWWWXXXXX.",
+    "XWWXWWX.....",
+    "XWX.XWWX....",
+    "XX..XWWX....",
+    "X....XWWX...",
+    ".....XWWX...",
+    "......XX....",
+}
+
+local function makeCursor(parent, z, px)
+    local holder = new("Frame", {
+        Parent = parent, Size = off(12 * px, #ARROW * px),
+        BackgroundTransparency = 1, ZIndex = z, Visible = false,
+    })
+    for r, rowStr in ipairs(ARROW) do
+        local c = 1
+        while c <= #rowStr do
+            local ch = rowStr:sub(c, c)
+            if ch == "." then
+                c += 1
+            else
+                local e = c
+                while e < #rowStr and rowStr:sub(e + 1, e + 1) == ch do e += 1 end
+                new("Frame", {
+                    Parent = holder, Position = off((c - 1) * px, (r - 1) * px),
+                    Size = off((e - c + 1) * px, px),
+                    BackgroundColor3 = ch == "X" and rgb(0, 0, 0) or WHITE, ZIndex = z,
+                })
+                c = e + 1
+            end
+        end
+    end
+    return holder
+end
+
 local function isFirstPerson()
     local cam = Workspace.CurrentCamera
     if not cam then return false end
@@ -5038,16 +5084,6 @@ local function isFirstPerson()
         return (cam.CFrame.Position - head.Position).Magnitude < 1.5
     end
     return false
-end
-
-local function charDistance()
-    local cam = Workspace.CurrentCamera
-    local char = lp.Character
-    local hrp = char and char:FindFirstChild("HumanoidRootPart")
-    if cam and hrp and hrp:IsA("BasePart") then
-        return (cam.CFrame.Position - hrp.Position).Magnitude
-    end
-    return nil
 end
 
 function Library:pointer(i)
@@ -5111,6 +5147,7 @@ function Library:unload()
     pcall(function() RunService:UnbindFromRenderStep(self.mouseBind) end)
     pcall(function() UIS.MouseIconEnabled = self.prevIcon ~= false end)
     pcall(function() self.cursor:Destroy() end)
+    pcall(function() self.overlay:Destroy() end)
     pcall(function() self.part:Destroy() end)
     pcall(function() self.surface:Destroy() end)
     baseUnload(self)
@@ -5120,10 +5157,6 @@ end
 function Library:effectiveDistance()
     local d = self.d3.distance
     if isFirstPerson() then return math.max(d, 3) end
-    local cd = charDistance()
-    if cd then
-        d = math.max(d, cd + 2)
-    end
     return d
 end
 
@@ -5197,7 +5230,6 @@ local function setup3d(self)
     self.partCF = nil
     self.savedPos = nil
     self.lastMouse3d = v2(0, 0)
-    self.fpActive = false
     self.prevIcon = UIS.MouseIconEnabled
     self.d3 = { distance = 7, scale = 1.2, smooth = 0.6, far = 1.2 }
 
@@ -5217,7 +5249,7 @@ local function setup3d(self)
     part.Anchored = true
     part.CanCollide = false
     part.CanTouch = false
-    part.CanQuery = true
+    part.CanQuery = false
     part.CastShadow = false
     part.Transparency = 1
     part.Size = Vector3.new(CANVAS_W / PIXELS_PER_STUD, CANVAS_H / PIXELS_PER_STUD, 0.05)
@@ -5228,7 +5260,7 @@ local function setup3d(self)
     surface.Face = Enum.NormalId.Front
     surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
     surface.CanvasSize = v2(CANVAS_W, CANVAS_H)
-    surface.AlwaysOnTop = false
+    surface.AlwaysOnTop = true
     surface.LightInfluence = 0
     surface.Brightness = 1
     surface.ResetOnSpawn = false
@@ -5239,50 +5271,90 @@ local function setup3d(self)
     surface.Parent = lp:FindFirstChildOfClass("PlayerGui") or getParent()
     self.surface = surface
 
-    local pointerFrame = new("Frame", {
-        Parent = stage, AnchorPoint = v2(0.5, 0.5), Size = off(16, 16),
-        BackgroundTransparency = 1, ZIndex = 600, Visible = false,
-    })
-    new("UICorner", { Parent = pointerFrame, CornerRadius = dim(1, 0) })
-    stroke(pointerFrame, "accent", 2)
-    local dot = new("Frame", {
-        Parent = pointerFrame, AnchorPoint = v2(0.5, 0.5), Position = dim2(0.5, 0, 0.5, 0),
-        Size = off(4, 4), BackgroundColor3 = WHITE, ZIndex = 601,
-    })
-    new("UICorner", { Parent = dot, CornerRadius = dim(1, 0) })
+    local pointerFrame = makeCursor(stage, 600, 2)
     self.pointerFrame = pointerFrame
 
-    local cursor = new("Frame", {
-        Parent = screen, AnchorPoint = v2(0.5, 0.5), Size = off(14, 14),
-        BackgroundTransparency = 1, ZIndex = 1000, Visible = false,
-    })
-    new("UICorner", { Parent = cursor, CornerRadius = dim(1, 0) })
-    stroke(cursor, "accent", 2)
-    local cursorDot = new("Frame", {
-        Parent = cursor, AnchorPoint = v2(0.5, 0.5), Position = dim2(0.5, 0, 0.5, 0),
-        Size = off(4, 4), BackgroundColor3 = WHITE, ZIndex = 1001,
-    })
-    new("UICorner", { Parent = cursorDot, CornerRadius = dim(1, 0) })
+    local cursor = makeCursor(screen, 1000, 1)
     self.cursor = cursor
+
+    local overlay = Instance.new("ScreenGui")
+    overlay.Name = HttpService:GenerateGUID(false)
+    overlay.IgnoreGuiInset = true
+    overlay.ResetOnSpawn = false
+    overlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    overlay.DisplayOrder = 1001
+    overlay.Enabled = false
+    pcall(function() overlay.ScreenInsets = Enum.ScreenInsets.None end)
+    overlay.Parent = getParent()
+    self.overlay = overlay
+
+    local ovView = Instance.new("ViewportFrame")
+    ovView.Size = dim2(1, 0, 1, 0)
+    ovView.BackgroundTransparency = 1
+    ovView.BorderSizePixel = 0
+    ovView.Ambient = rgb(190, 190, 190)
+    ovView.LightColor = WHITE
+    ovView.Parent = overlay
+    local ovCam = Instance.new("Camera")
+    ovCam.Parent = ovView
+    ovView.CurrentCamera = ovCam
+
+    local ovClone, ovPairs, ovChar, ovBuilt = nil, nil, nil, 0
+
+    local function clearClone()
+        if ovClone then pcall(function() ovClone:Destroy() end) end
+        ovClone, ovPairs, ovChar = nil, nil, nil
+    end
+
+    local function buildClone(char)
+        clearClone()
+        ovBuilt = os.clock()
+        char.Archivable = true
+        local ok, c = pcall(function() return char:Clone() end)
+        if not ok or not c then return end
+        local rd, cd = char:GetDescendants(), c:GetDescendants()
+        if #rd ~= #cd then
+            c:Destroy()
+            return
+        end
+        local list = {}
+        for i = 1, #rd do
+            local a, b = rd[i], cd[i]
+            if a:IsA("BasePart") and b:IsA("BasePart") then
+                b.Anchored = true
+                b.CanCollide = false
+                b.CanQuery = false
+                b.CanTouch = false
+                list[#list + 1] = { a, b }
+            end
+        end
+        for _, d in ipairs(cd) do
+            if d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("Humanoid") then
+                pcall(function() d:Destroy() end)
+            end
+        end
+        c.Parent = ovView
+        ovClone, ovPairs, ovChar = c, list, char
+    end
 
     self.mouseBind = "stardust_mouse_" .. HttpService:GenerateGUID(false)
     local overridden = false
     RunService:BindToRenderStep(self.mouseBind, Enum.RenderPriority.Last.Value, function()
-        local active = self.root.Visible and isFirstPerson()
-        if active then
+        local fp = self.root.Visible and isFirstPerson()
+        local hideIcon = self.root.Visible and (fp or self.mode3d)
+        if hideIcon then
             if not overridden then
                 overridden = true
                 self.prevIcon = UIS.MouseIconEnabled
             end
-            UIS.MouseBehavior = Enum.MouseBehavior.Default
+            if fp then UIS.MouseBehavior = Enum.MouseBehavior.Default end
             UIS.MouseIconEnabled = false
         elseif overridden then
             overridden = false
             UIS.MouseIconEnabled = self.prevIcon ~= false
         end
-        self.fpActive = active
 
-        if active then
+        if hideIcon then
             local showScreen = true
             if self.mode3d then
                 local m = self:mouse()
@@ -5303,9 +5375,30 @@ local function setup3d(self)
     self:connect(RunService.RenderStepped, function(dt)
         local active = self.mode3d and self.root.Visible
         if self.surface.Enabled ~= active then self.surface.Enabled = active end
-        if not self.mode3d then return end
 
         local cam = Workspace.CurrentCamera
+        local char = lp.Character
+        local wantOverlay = active and cam ~= nil and char ~= nil and not isFirstPerson()
+        if wantOverlay then
+            if ovChar ~= char or os.clock() - ovBuilt > 3 then buildClone(char) end
+            if ovClone then
+                ovCam.CFrame = cam.CFrame
+                ovCam.FieldOfView = cam.FieldOfView
+                for _, pr in ipairs(ovPairs) do
+                    if pr[1].Parent then
+                        pr[2].CFrame = pr[1].CFrame
+                    end
+                end
+                overlay.Enabled = true
+            else
+                overlay.Enabled = false
+            end
+        else
+            overlay.Enabled = false
+            if ovClone and not active then clearClone() end
+        end
+
+        if not self.mode3d then return end
         if not cam then return end
         if self.part.Parent ~= cam then self.part.Parent = cam end
 

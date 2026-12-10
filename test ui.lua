@@ -5027,7 +5027,6 @@ end
 
 local CANVAS_W, CANVAS_H, PIXELS_PER_STUD = 1000, 700, 200
 local REF_DIST = 7
-local UI_TYPES = { "Screen", "3D World" }
 
 local function makeCursor(parent, z, len, th)
     local holder = new("Frame", {
@@ -5057,6 +5056,16 @@ local function isFirstPerson()
         return (cam.CFrame.Position - head.Position).Magnitude < 1.5
     end
     return false
+end
+
+local function charDistance()
+    local cam = Workspace.CurrentCamera
+    local char = lp.Character
+    local hrp = char and char:FindFirstChild("HumanoidRootPart")
+    if cam and hrp and hrp:IsA("BasePart") then
+        return (cam.CFrame.Position - hrp.Position).Magnitude
+    end
+    return nil
 end
 
 function Library:pointer(i)
@@ -5130,6 +5139,8 @@ end
 function Library:effectiveDistance()
     local d = self.d3.distance
     if isFirstPerson() then return math.max(d, 3) end
+    local cd = charDistance()
+    if cd then d = math.max(2, math.min(d, cd - 1.5)) end
     return d
 end
 
@@ -5162,36 +5173,29 @@ end
 
 function Library:uiTypeControls(sec)
     local lib = self
-    local rows = {}
 
-    sec:dropdown({
-        name = "UI Type", flag = "ui_type", items = UI_TYPES, default = "Screen",
-        callback = function(v) lib:setUiType(v) end,
+    local toggle = sec:toggle({
+        name = "3D UI", flag = "ui_3d", default = false,
+        callback = function(v) lib:setUiType(v and "3D World" or "Screen") end,
     })
+    local gear = toggle:gear({ title = "3D UI Options" })
 
-    rows[#rows + 1] = sec:slider({
+    gear:slider({
         name = "3D Distance", flag = "ui_3d_distance", min = 3, max = 20, default = 7, interval = 0.5,
         callback = function(v) lib.d3.distance = v end,
     })
-    rows[#rows + 1] = sec:slider({
+    gear:slider({
         name = "3D Scale", flag = "ui_3d_scale", min = 0.5, max = 2.5, default = 1.2, interval = 0.05,
         callback = function(v) lib.d3.scale = v end,
     })
-    rows[#rows + 1] = sec:slider({
+    gear:slider({
         name = "3D Far Text Scale", flag = "ui_3d_far", min = 0, max = 2, default = 1.2, interval = 0.05,
         callback = function(v) lib.d3.far = v end,
     })
-    rows[#rows + 1] = sec:slider({
+    gear:slider({
         name = "3D Follow Smoothing", flag = "ui_3d_smooth", min = 0, max = 1, default = 0.6, interval = 0.05,
         callback = function(v) lib.d3.smooth = v end,
     })
-
-    local function sync(t)
-        local on = t ~= "Screen"
-        for _, r in ipairs(rows) do r.setDisabled(not on) end
-    end
-    self.uiTypeHook = sync
-    sync(self.uiType)
 end
 
 local function setup3d(self)
@@ -5277,24 +5281,26 @@ local function setup3d(self)
         char.Archivable = true
         local ok, c = pcall(function() return char:Clone() end)
         if not ok or not c then return end
-        local rd, cd = char:GetDescendants(), c:GetDescendants()
-        if #rd ~= #cd then
-            c:Destroy()
-            return
-        end
         local list = {}
-        for i = 1, #rd do
-            local a, b = rd[i], cd[i]
-            if a:IsA("BasePart") and b:IsA("BasePart") then
-                b.Anchored = true
-                b.CanCollide = false
-                b.CanQuery = false
-                b.CanTouch = false
-                list[#list + 1] = { a, b }
+        local function pairParts(ra, ca)
+            for _, rc in ipairs(ra:GetChildren()) do
+                local cc = ca:FindFirstChild(rc.Name)
+                if cc then
+                    if rc:IsA("BasePart") and cc:IsA("BasePart") then
+                        list[#list + 1] = { rc, cc }
+                    end
+                    pairParts(rc, cc)
+                end
             end
         end
-        for _, d in ipairs(cd) do
-            if d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("Humanoid") then
+        pairParts(char, c)
+        for _, d in ipairs(c:GetDescendants()) do
+            if d:IsA("BasePart") then
+                d.Anchored = true
+                d.CanCollide = false
+                d.CanQuery = false
+                d.CanTouch = false
+            elseif d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("Humanoid") then
                 pcall(function() d:Destroy() end)
             end
         end

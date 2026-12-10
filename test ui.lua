@@ -1,4 +1,4 @@
-print('1')
+print('10')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -5181,19 +5181,19 @@ function Library:uiTypeControls(sec)
     local gear = toggle:gear({ title = "3D UI Options" })
 
     gear:slider({
-        name = "3D Distance", flag = "ui_3d_distance", min = 3, max = 20, default = 7, interval = 0.5,
+        name = "3D Distance", flag = "__ui_3d_distance", min = 3, max = 20, default = 7, interval = 0.5,
         callback = function(v) lib.d3.distance = v end,
     })
     gear:slider({
-        name = "3D Scale", flag = "ui_3d_scale", min = 0.5, max = 2.5, default = 1.2, interval = 0.05,
+        name = "3D Scale", flag = "__ui_3d_scale", min = 0.5, max = 2.5, default = 1.2, interval = 0.05,
         callback = function(v) lib.d3.scale = v end,
     })
     gear:slider({
-        name = "3D Far Text Scale", flag = "ui_3d_far", min = 0, max = 2, default = 1.2, interval = 0.05,
+        name = "3D Far Text Scale", flag = "__ui_3d_far", min = 0, max = 2, default = 1.2, interval = 0.05,
         callback = function(v) lib.d3.far = v end,
     })
     gear:slider({
-        name = "3D Follow Smoothing", flag = "ui_3d_smooth", min = 0, max = 1, default = 0.6, interval = 0.05,
+        name = "3D Follow Smoothing", flag = "__ui_3d_smooth", min = 0, max = 1, default = 0.6, interval = 0.05,
         callback = function(v) lib.d3.smooth = v end,
     })
 end

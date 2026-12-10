@@ -1,4 +1,4 @@
-print('4')
+print('1')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -5029,49 +5029,22 @@ local CANVAS_W, CANVAS_H, PIXELS_PER_STUD = 1000, 700, 200
 local REF_DIST = 7
 local UI_TYPES = { "Screen", "3D World" }
 
-local ARROW = {
-    "X...........",
-    "XX..........",
-    "XWX.........",
-    "XWWX........",
-    "XWWWX.......",
-    "XWWWWX......",
-    "XWWWWWX.....",
-    "XWWWWWWX....",
-    "XWWWWWWWX...",
-    "XWWWWWWWWX..",
-    "XWWWWWXXXXX.",
-    "XWWXWWX.....",
-    "XWX.XWWX....",
-    "XX..XWWX....",
-    "X....XWWX...",
-    ".....XWWX...",
-    "......XX....",
-}
-
-local function makeCursor(parent, z, px)
+local function makeCursor(parent, z, len, th)
     local holder = new("Frame", {
-        Parent = parent, Size = off(12 * px, #ARROW * px),
+        Parent = parent, AnchorPoint = v2(0.5, 0.5), Size = off(len, len),
         BackgroundTransparency = 1, ZIndex = z, Visible = false,
     })
-    for r, rowStr in ipairs(ARROW) do
-        local c = 1
-        while c <= #rowStr do
-            local ch = rowStr:sub(c, c)
-            if ch == "." then
-                c += 1
-            else
-                local e = c
-                while e < #rowStr and rowStr:sub(e + 1, e + 1) == ch do e += 1 end
-                new("Frame", {
-                    Parent = holder, Position = off((c - 1) * px, (r - 1) * px),
-                    Size = off((e - c + 1) * px, px),
-                    BackgroundColor3 = ch == "X" and rgb(0, 0, 0) or WHITE, ZIndex = z,
-                })
-                c = e + 1
-            end
-        end
+    local mid = floor(len / 2)
+    local function bar(w, h, color)
+        return new("Frame", {
+            Parent = holder, AnchorPoint = v2(0.5, 0.5), Position = off(mid, mid),
+            Size = off(w, h), BackgroundColor3 = color, ZIndex = z,
+        })
     end
+    bar(len + 2, th + 2, rgb(0, 0, 0))
+    bar(th + 2, len + 2, rgb(0, 0, 0))
+    bar(len, th, T("accent"))
+    bar(th, len, T("accent"))
     return holder
 end
 
@@ -5271,22 +5244,11 @@ local function setup3d(self)
     surface.Parent = lp:FindFirstChildOfClass("PlayerGui") or getParent()
     self.surface = surface
 
-    local pointerFrame = makeCursor(stage, 600, 2)
+    local pointerFrame = makeCursor(stage, 600, 22, 3)
     self.pointerFrame = pointerFrame
 
-    local cursor = makeCursor(screen, 1000, 1)
+    local cursor = makeCursor(screen, 1000, 13, 2)
     self.cursor = cursor
-
-    local overlay = Instance.new("ScreenGui")
-    overlay.Name = HttpService:GenerateGUID(false)
-    overlay.IgnoreGuiInset = true
-    overlay.ResetOnSpawn = false
-    overlay.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-    overlay.DisplayOrder = 1001
-    overlay.Enabled = false
-    pcall(function() overlay.ScreenInsets = Enum.ScreenInsets.None end)
-    overlay.Parent = getParent()
-    self.overlay = overlay
 
     local ovView = Instance.new("ViewportFrame")
     ovView.Size = dim2(1, 0, 1, 0)
@@ -5294,7 +5256,10 @@ local function setup3d(self)
     ovView.BorderSizePixel = 0
     ovView.Ambient = rgb(190, 190, 190)
     ovView.LightColor = WHITE
-    ovView.Parent = overlay
+    ovView.ZIndex = 550
+    ovView.Visible = false
+    ovView.Parent = stage
+    self.overlay = ovView
     local ovCam = Instance.new("Camera")
     ovCam.Parent = ovView
     ovView.CurrentCamera = ovCam
@@ -5377,29 +5342,11 @@ local function setup3d(self)
         if self.surface.Enabled ~= active then self.surface.Enabled = active end
 
         local cam = Workspace.CurrentCamera
-        local char = lp.Character
-        local wantOverlay = active and cam ~= nil and char ~= nil and not isFirstPerson()
-        if wantOverlay then
-            if ovChar ~= char or os.clock() - ovBuilt > 3 then buildClone(char) end
-            if ovClone then
-                ovCam.CFrame = cam.CFrame
-                ovCam.FieldOfView = cam.FieldOfView
-                for _, pr in ipairs(ovPairs) do
-                    if pr[1].Parent then
-                        pr[2].CFrame = pr[1].CFrame
-                    end
-                end
-                overlay.Enabled = true
-            else
-                overlay.Enabled = false
-            end
-        else
-            overlay.Enabled = false
-            if ovClone and not active then clearClone() end
+        if not self.mode3d or not cam then
+            if ovView.Visible then ovView.Visible = false end
+            if ovClone then clearClone() end
+            return
         end
-
-        if not self.mode3d then return end
-        if not cam then return end
         if self.part.Parent ~= cam then self.part.Parent = cam end
 
         local d = self.d3
@@ -5416,9 +5363,28 @@ local function setup3d(self)
 
         local dist = (cam.CFrame.Position - cur.Position).Magnitude
         local mult = clamp((dist / REF_DIST) ^ d.far, 0.5, 10)
-        local sz = Vector3.new(CANVAS_W / PIXELS_PER_STUD * d.scale * mult, CANVAS_H / PIXELS_PER_STUD * d.scale * mult, 0.05)
+        local szY = CANVAS_H / PIXELS_PER_STUD * d.scale * mult
+        local sz = Vector3.new(CANVAS_W / PIXELS_PER_STUD * d.scale * mult, szY, 0.05)
         if self.part.Size ~= sz then self.part.Size = sz end
         self.part.CFrame = cur
+
+        local char = lp.Character
+        local wantOverlay = active and char ~= nil and dist > 0.5 and not isFirstPerson()
+        if wantOverlay then
+            if ovChar ~= char or os.clock() - ovBuilt > 3 then buildClone(char) end
+            if ovClone then
+                ovCam.CFrame = CFrame.lookAt(cam.CFrame.Position, cur.Position, cur.UpVector)
+                ovCam.FieldOfView = clamp(math.deg(2 * math.atan((szY * 0.5) / dist)), 1, 120)
+                for _, pr in ipairs(ovPairs) do
+                    if pr[1].Parent then
+                        pr[2].CFrame = pr[1].CFrame
+                    end
+                end
+            end
+            ovView.Visible = ovClone ~= nil
+        else
+            ovView.Visible = false
+        end
 
         local m = self:mouse()
         local inside = m.X >= 0 and m.X <= CANVAS_W and m.Y >= 0 and m.Y <= CANVAS_H

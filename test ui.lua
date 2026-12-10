@@ -1,4 +1,4 @@
-print('10')
+print('11')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -5258,8 +5258,15 @@ local function setup3d(self)
     ovView.Size = dim2(1, 0, 1, 0)
     ovView.BackgroundTransparency = 1
     ovView.BorderSizePixel = 0
-    ovView.Ambient = rgb(190, 190, 190)
-    ovView.LightColor = WHITE
+    local Lighting = svc("Lighting")
+    local function syncLight()
+        pcall(function()
+            ovView.Ambient = Lighting.OutdoorAmbient:Lerp(Lighting.Ambient, 0.5)
+            ovView.LightColor = Lighting.ColorShift_Top:Lerp(WHITE, 0.6)
+            ovView.LightDirection = -Lighting:GetSunDirection()
+        end)
+    end
+    syncLight()
     ovView.ZIndex = 550
     ovView.Visible = false
     ovView.Parent = stage
@@ -5300,7 +5307,12 @@ local function setup3d(self)
                 d.CanCollide = false
                 d.CanQuery = false
                 d.CanTouch = false
-            elseif d:IsA("BaseScript") or d:IsA("Sound") or d:IsA("Humanoid") then
+            elseif d:IsA("Humanoid") then
+                pcall(function()
+                    d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+                    d.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+                end)
+            elseif d:IsA("BaseScript") or d:IsA("Sound") then
                 pcall(function() d:Destroy() end)
             end
         end
@@ -5379,6 +5391,7 @@ local function setup3d(self)
         if wantOverlay then
             if ovChar ~= char or os.clock() - ovBuilt > 3 then buildClone(char) end
             if ovClone then
+                syncLight()
                 ovCam.CFrame = CFrame.lookAt(cam.CFrame.Position, cur.Position, cur.UpVector)
                 ovCam.FieldOfView = clamp(math.deg(2 * math.atan((szY * 0.5) / dist)), 1, 120)
                 for _, pr in ipairs(ovPairs) do

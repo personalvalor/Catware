@@ -1,4 +1,4 @@
-print('1')
+print('3')
 
 local cloneref = cloneref or function(o) return o end
 local function svc(n) return cloneref(game:GetService(n)) end
@@ -5121,8 +5121,8 @@ function Library:effectiveDistance()
     local d = self.d3.distance
     if isFirstPerson() then return math.max(d, 3) end
     local cd = charDistance()
-    if cd and cd > 2 then
-        d = math.min(d, math.max(cd - 1.5, 2))
+    if cd then
+        d = math.max(d, cd + 2)
     end
     return d
 end
@@ -5217,7 +5217,7 @@ local function setup3d(self)
     part.Anchored = true
     part.CanCollide = false
     part.CanTouch = false
-    part.CanQuery = false
+    part.CanQuery = true
     part.CastShadow = false
     part.Transparency = 1
     part.Size = Vector3.new(CANVAS_W / PIXELS_PER_STUD, CANVAS_H / PIXELS_PER_STUD, 0.05)
@@ -5228,7 +5228,7 @@ local function setup3d(self)
     surface.Face = Enum.NormalId.Front
     surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
     surface.CanvasSize = v2(CANVAS_W, CANVAS_H)
-    surface.AlwaysOnTop = true
+    surface.AlwaysOnTop = false
     surface.LightInfluence = 0
     surface.Brightness = 1
     surface.ResetOnSpawn = false

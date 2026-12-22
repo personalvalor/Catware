@@ -5795,8 +5795,6 @@ end
 
 win:notify({ title = "Stardust", text = "Loaded successfully.", kind = "success" })
 
-if typeof(setfpscap) == "function" then setfpscap(0) end
-
 Stardust.win = win
 Stardust.Library = Library
 Stardust.ESP = ESP

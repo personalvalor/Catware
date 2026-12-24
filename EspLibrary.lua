@@ -1,5 +1,3 @@
-print("1")
-
 local cloneref = cloneref or function(o) return o end
 
 local Players = cloneref(game:GetService("Players"))
@@ -69,9 +67,9 @@ local function entitySettings(p)
         AdornmentTransparency = 0.55, AdornmentGlowTransparency = 0.78,
         ChamsSettings = chamsFromDesign("Chams", {
             VisibleColor = p.c1 or rgb(255, 255, 255),
-            InvisibleColor = p.c2 or rgb(40, 40, 40),
-            FillTransparency = 0.35,
-            OutlineTransparency = 0,
+            InvisibleColor = p.c2 or rgb(180, 180, 180),
+            FillTransparency = 0,
+            OutlineTransparency = 1,
         }),
         Names = false, NameType = "Display", NameColor = p.text1, NameColor2 = p.text2, NamePos = "Top",
         Distance = false, DistanceColor = p.text1, DistanceColor2 = p.text2, DistancePos = "Right",
@@ -617,28 +615,15 @@ end
 local function project(px, py, pz)
     local cam = workspace.CurrentCamera
     if not cam then return nil end
-
     local pos, onScreen = cam:WorldToViewportPoint(Vector3.new(px, py, pz))
     if not onScreen or pos.Z < 0.05 then
         return nil
     end
-
     return pos.X, pos.Y, pos.Z
 end
 
 local Renderer = {}
 Renderer.__index = Renderer
-
-local textX = {
-    ["0"] = 6, ["1"] = 6, ["2"] = 6, ["3"] = 6, ["4"] = 6, ["5"] = 6, ["6"] = 6, ["7"] = 6, ["8"] = 6, ["9"] = 6,
-    ["A"] = 7, ["B"] = 7, ["C"] = 7, ["D"] = 7, ["E"] = 6, ["F"] = 6, ["G"] = 7, ["H"] = 7, ["I"] = 3, ["J"] = 6,
-    ["K"] = 7, ["L"] = 6, ["M"] = 8, ["N"] = 7, ["O"] = 7, ["P"] = 7, ["Q"] = 7, ["R"] = 7, ["S"] = 7, ["T"] = 6,
-    ["U"] = 7, ["V"] = 7, ["W"] = 9, ["X"] = 7, ["Y"] = 7, ["Z"] = 6,
-    ["a"] = 6, ["b"] = 6, ["c"] = 6, ["d"] = 6, ["e"] = 6, ["f"] = 4, ["g"] = 6, ["h"] = 6, ["i"] = 3, ["j"] = 3,
-    ["k"] = 6, ["l"] = 3, ["m"] = 9, ["n"] = 6, ["o"] = 6, ["p"] = 6, ["q"] = 6, ["r"] = 4, ["s"] = 6, ["t"] = 4,
-    ["u"] = 6, ["v"] = 6, ["w"] = 8, ["x"] = 6, ["y"] = 6, ["z"] = 6,
-    [" "] = 3, ["."] = 3, [","] = 3, ["-"] = 4, ["_"] = 6, [":"] = 3, ["/"] = 4, ["\\"] = 4, ["("] = 4, [")"] = 4,
-}
 
 function Renderer.new(parent)
     local self = setmetatable({}, Renderer)
@@ -649,7 +634,7 @@ function Renderer.new(parent)
     return self
 end
 
-function Renderer:Get(class, key)
+function Renderer:Get(class)
     local list = self.pool[class]
     if not list then
         list = {}
@@ -718,7 +703,7 @@ function Renderer:Destroy()
 end
 
 function Renderer:Line(x1, y1, x2, y2, thick, c1, c2, tr)
-    local f = self:Get("Frame", "line")
+    local f = self:Get("Frame")
     f._frame = self.frame
     local dx, dy = x2 - x1, y2 - y1
     local len = sqrt(dx * dx + dy * dy)
@@ -758,7 +743,7 @@ function Renderer:Corner(x, y, w, h, thick, color, tr)
 end
 
 function Renderer:Glow(key, x, y, w, h, color, tr)
-    local f = self:Get("Frame", key)
+    local f = self:Get("Frame")
     f._frame = self.frame
     f.BackgroundColor3 = color
     f.BackgroundTransparency = tr
@@ -769,7 +754,7 @@ function Renderer:Glow(key, x, y, w, h, color, tr)
 end
 
 function Renderer:Fill(key, x, y, w, h, c1, c2, ang, tr)
-    local f = self:Get("Frame", key)
+    local f = self:Get("Frame")
     f._frame = self.frame
     f.BackgroundColor3 = c1
     f.BackgroundTransparency = tr
@@ -790,7 +775,7 @@ function Renderer:Fill(key, x, y, w, h, c1, c2, ang, tr)
 end
 
 function Renderer:Bar(key, x, y, w, h, ratio, vertical, high, mid, low, tr)
-    local bg = self:Get("Frame", key .. "bg")
+    local bg = self:Get("Frame")
     bg._frame = self.frame
     bg.BackgroundColor3 = rgb(20, 20, 20)
     bg.BackgroundTransparency = tr * 0.5
@@ -799,7 +784,7 @@ function Renderer:Bar(key, x, y, w, h, ratio, vertical, high, mid, low, tr)
     bg.Size = fromOffset(w, h)
     bg.ZIndex = 2
 
-    local fill = self:Get("Frame", key)
+    local fill = self:Get("Frame")
     fill._frame = self.frame
     local col = espModule.HealthColor(ratio, high, mid, low)
     fill.BackgroundColor3 = col
@@ -817,7 +802,7 @@ function Renderer:Bar(key, x, y, w, h, ratio, vertical, high, mid, low, tr)
 end
 
 function Renderer:Text(key, text, x, y, ax, ay, font, size, c1, c2, tr, grad)
-    local t = self:Get("TextLabel", key)
+    local t = self:Get("TextLabel")
     t._frame = self.frame
     t.BackgroundTransparency = 1
     t.Text = text
@@ -854,7 +839,7 @@ function Renderer:Width(key)
 end
 
 function Renderer:Dot(key, x, y, size, color, outline, tr)
-    local f = self:Get("Frame", key)
+    local f = self:Get("Frame")
     f._frame = self.frame
     f.BackgroundColor3 = color
     f.BackgroundTransparency = tr
@@ -890,6 +875,8 @@ local state = {
 }
 
 local BLACK = rgb(0, 0, 0)
+local SHADER_LAYERS = 5
+local SHADER_OFFSET = 0.13
 
 local function restoreTransparency(rec)
     if rec.origTrans then
@@ -944,10 +931,8 @@ local function clearShaderParts(rec)
         rec.shaderFolder:Destroy()
         rec.shaderFolder = nil
     end
-    if rec.shaderParts then
-        tclear(rec.shaderParts)
-        rec.shaderParts = nil
-    end
+    rec.shaderParts = nil
+    rec.shaderChar = nil
 end
 
 local function hideRecord(rec)
@@ -1020,6 +1005,7 @@ local function newRecord(entity)
         adDirty = true,
         shaderParts = nil,
         shaderFolder = nil,
+        shaderChar = nil,
     }
 end
 
@@ -1035,12 +1021,10 @@ local function bindCharacter(rec, character, humanoid, isVm)
     rec.scanned = view.time
     clearShaderParts(rec)
 
-    local headNames = HITBOX_HEAD
-    local bodyNames = HITBOX_BODY
     for _, part in ipairs(character:GetDescendants()) do
         if part:IsA("BasePart") then
             rec.parts[#rec.parts + 1] = part
-            if part.Name == "Head" or tfind(headNames, part.Name) then
+            if part.Name == "Head" or tfind(HITBOX_HEAD, part.Name) then
                 rec.headPart = part
             end
             if part.Name == "UpperTorso" or part.Name == "LowerTorso" then
@@ -1204,88 +1188,86 @@ local function chamsHighlight(owner, field, depth)
     return hl
 end
 
-local function drawChamsHl(rec, cfg, tr)
-    local cs = cfg.ChamsSettings
-    local vis = cs.VisibleColor or cs.Color1 or rgb(255, 255, 255)
-    local hid = cs.InvisibleColor or cs.Color2 or rgb(40, 40, 40)
-    local ft = 1 - ((1 - (cs.FillTransparency or 0.35)) * (1 - tr))
-    local ot = 1 - ((1 - (cs.OutlineTransparency or 0)) * (1 - tr))
-    local character = rec.character
-
-    local hv = chamsHighlight(rec, "hl", Enum.HighlightDepthMode.Occluded)
-    local hh = chamsHighlight(rec, "hlHid", Enum.HighlightDepthMode.AlwaysOnTop)
-
-    if hv.Adornee ~= character then hv.Adornee = character end
-    if hh.Adornee ~= character then hh.Adornee = character end
-
-    if rec.chVis ~= vis then
-        rec.chVis = vis
-        hv.FillColor = vis
-        hv.OutlineColor = vis
-    end
-    if rec.chHid ~= hid then
-        rec.chHid = hid
-        hh.FillColor = hid
-        hh.OutlineColor = hid
-    end
-    if rec.chFt ~= ft then
-        rec.chFt = ft
-        hv.FillTransparency = ft
-        hh.FillTransparency = ft
-    end
-    if rec.chOt ~= ot then
-        rec.chOt = ot
-        hv.OutlineTransparency = ot
-        hh.OutlineTransparency = ot
-    end
-    if not rec.hlOn then
-        hh.Enabled = true
-        hv.Enabled = true
-        rec.hlOn = true
-    end
-end
-
 local function drawShaderFlat(rec, cfg, tr)
     local cs = cfg.ChamsSettings
-    local vis = cs.VisibleColor or cs.Color1 or rgb(255, 255, 255)
-    local hid = cs.InvisibleColor or cs.Color2 or rgb(40, 40, 40)
-    local ft = cs.FillTransparency or 0.35
+    local visColor = cs.VisibleColor or cs.Color1 or rgb(255, 255, 255)
+    local invColor = cs.InvisibleColor or cs.Color2 or rgb(180, 180, 180)
     local character = rec.character
-    if not character then return end
-
-    local hv = chamsHighlight(rec, "hl", Enum.HighlightDepthMode.Occluded)
-    local hh = chamsHighlight(rec, "hlHid", Enum.HighlightDepthMode.AlwaysOnTop)
-
-    if hv.Adornee ~= character then hv.Adornee = character end
-    if hh.Adornee ~= character then hh.Adornee = character end
-
-    local visTr = 1 - ((1 - ft) * (1 - tr))
-    local hidTr = 1 - ((1 - (ft + 0.15)) * (1 - tr))
-
-    if rec.chVis ~= vis then
-        rec.chVis = vis
-        hv.FillColor = vis
-        hv.OutlineColor = vis
+    if not character or not character.Parent then
+        clearShaderParts(rec)
+        return
     end
-    if rec.chHid ~= hid then
-        rec.chHid = hid
-        hh.FillColor = hid
-        hh.OutlineColor = hid
+
+    if rec.shaderChar ~= character then
+        clearShaderParts(rec)
+        rec.shaderChar = character
+
+        local folder = newInstance("Folder")
+        folder.Name = "ShaderChams"
+        folder.Parent = state.gui
+        rec.shaderFolder = folder
+        rec.shaderParts = {}
+
+        for _, part in ipairs(rec.parts or {}) do
+            if part:IsA("BasePart") and part.Transparency < 0.9 and part.Size.Magnitude > 0.05 then
+                local layers = {}
+                for i = 1, SHADER_LAYERS do
+                    local vis = newInstance("Part")
+                    vis.Size = part.Size
+                    vis.CFrame = part.CFrame
+                    vis.Anchored = true
+                    vis.CanCollide = false
+                    vis.CanQuery = false
+                    vis.CanTouch = false
+                    vis.CastShadow = false
+                    vis.Material = Enum.Material.ForceField
+                    vis.Color = visColor
+                    vis.Transparency = 0
+                    vis.Parent = folder
+
+                    local inv = newInstance("Part")
+                    inv.Size = part.Size
+                    inv.CFrame = part.CFrame
+                    inv.Anchored = true
+                    inv.CanCollide = false
+                    inv.CanQuery = false
+                    inv.CanTouch = false
+                    inv.CastShadow = false
+                    inv.Material = Enum.Material.ForceField
+                    inv.Color = invColor
+                    inv.Transparency = 0
+                    inv.Parent = folder
+
+                    layers[i] = {vis = vis, inv = inv}
+                end
+                rec.shaderParts[part] = layers
+            end
+        end
     end
-    if rec.chFt ~= visTr then
-        rec.chFt = visTr
-        hv.FillTransparency = visTr
-        hv.OutlineTransparency = 1
-    end
-    if rec.chOt ~= hidTr then
-        rec.chOt = hidTr
-        hh.FillTransparency = hidTr
-        hh.OutlineTransparency = 1
-    end
-    if not rec.hlOn then
-        hh.Enabled = true
-        hv.Enabled = true
-        rec.hlOn = true
+
+    local cam = workspace.CurrentCamera
+    if not cam then return end
+    local right = cam.CFrame.RightVector
+
+    for part, layers in pairs(rec.shaderParts) do
+        if part and part.Parent then
+            local baseCF = part.CFrame
+            local size = part.Size
+            for i, layer in ipairs(layers) do
+                local offset = right * (i * SHADER_OFFSET)
+                layer.vis.Size = size
+                layer.vis.CFrame = baseCF + offset
+                layer.vis.Color = visColor
+                layer.vis.Transparency = 0
+                layer.vis.Material = Enum.Material.ForceField
+
+                layer.inv.Size = size
+                layer.inv.CFrame = baseCF + offset
+                layer.inv.Color = invColor
+                layer.inv.Transparency = 0
+                layer.inv.Material = Enum.Material.ForceField
+            end
+        end
     end
 end
 
@@ -1317,21 +1299,6 @@ local function drawFillHl(rec, cfg, tr)
         hl.Enabled = true
         rec.fillOn = true
     end
-end
-
-local function clearAdornments(rec)
-    offGlow(rec)
-    if rec.adornments then
-        for _, entry in pairs(rec.adornments) do
-            if entry.fill then entry.fill:Destroy() end
-            if entry.glow then
-                for _, g in ipairs(entry.glow) do g:Destroy() end
-            end
-        end
-        rec.adornments = nil
-        rec.adornChar = nil
-    end
-    restoreTransparency(rec)
 end
 
 local function drawAdornments(rec, cfg, tr)
@@ -1460,13 +1427,12 @@ local function render(rec, cfg, dist)
     end
     local d = rec.d
     local chamsType = cfg.ChamsType or "Shader"
-    local chamsOn = cfg.Chams and chamsType == "Shader"
     local gradAnimated = settings.TextGradientAnimated
     local textSize = cfg.TextSize
 
     if cfg.BoxFill and cfg.BoxEnabled then
         if cfg.BoxType == "3D" then
-            if chamsOn then
+            if cfg.Chams and chamsType == "Shader" then
                 offFill(rec)
             else
                 drawFillHl(rec, cfg, tr)
@@ -1490,6 +1456,7 @@ local function render(rec, cfg, dist)
             drawAdornments(rec, cfg, tr)
         else
             clearAdornments(rec)
+            offHl(rec)
             drawShaderFlat(rec, cfg, tr)
         end
     else

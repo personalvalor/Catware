@@ -30,15 +30,8 @@ local ipairs = ipairs
 local type = type
 local typeof = typeof
 local tostring = tostring
-local envTable = (typeof(getgenv) == "function" and getgenv()) or _G
 
 local espModule = {}
-
-local KEY_COLORS = {
-    [0] = rgb(255, 0, 255),
-    [1] = rgb(0, 255, 255),
-    [2] = rgb(0, 0, 255),
-}
 
 local HITBOX_HEAD = { "Bip001 Head" }
 local HITBOX_BODY = { "Bip001 Spine1", "Bip001 L Thigh", "Bip001 L Calf", "Bip001 R Thigh", "Bip001 R Calf" }
@@ -51,34 +44,14 @@ local HITBOX_BONES = {
 local ARMOR_DEFAULT = { rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170) }
 
 local CHAMS_DESIGNS = {
-    Neon = { Style = 0, Brightness = 1.1, Contrast = 1.1, Bloom = 0.4, BloomSpread = 3.0, Speed = 1.5, Scale = 3.0 },
-    Matrix = { Style = 1, Brightness = 1.2, Contrast = 1.0, Bloom = 0.5, BloomSpread = 3.5, Speed = 1.2, Scale = 2.5 },
-    Frost = { Style = 2, Brightness = 1.1, Contrast = 1.1, Bloom = 0.4, BloomSpread = 3.0, Speed = 1.2, Scale = 3.0 },
-    Lava = { Style = 3, Brightness = 1.1, Contrast = 1.0, Bloom = 0.55, BloomSpread = 3.0, Speed = 1.0, Scale = 3.0 },
-    Cyber = { Style = 4, Brightness = 1.15, Contrast = 1.1, Bloom = 0.4, BloomSpread = 3.0, Speed = 0.8, Scale = 2.2 },
-    Aurora = { Style = 5, Brightness = 1.1, Contrast = 1.05, Bloom = 0.45, BloomSpread = 3.0, Speed = 1.0, Scale = 2.8 },
-    Plasma = { Style = 6, Brightness = 1.1, Contrast = 1.0, Bloom = 0.4, BloomSpread = 3.0, Speed = 1.2, Scale = 2.6 },
-    Galaxy = { Style = 7, Brightness = 1.15, Contrast = 1.1, Bloom = 0.4, BloomSpread = 3.0, Speed = 0.7, Scale = 3.0 },
-    Pulse = { Style = 8, Brightness = 1.1, Contrast = 1.0, Bloom = 0.5, BloomSpread = 3.0, Speed = 1.0, Scale = 2.0 },
-    Ripple = { Style = 9, Brightness = 1.1, Contrast = 1.05, Bloom = 0.4, BloomSpread = 3.0, Speed = 1.0, Scale = 2.4 },
-    Stripes = { Style = 10, Brightness = 1.1, Contrast = 1.0, Bloom = 0.35, BloomSpread = 3.0, Speed = 0.9, Scale = 3.0 },
-    Gradient = { Style = 11, Brightness = 1.05, Contrast = 1.0, Bloom = 0.35, BloomSpread = 3.0, Speed = 0.8, Scale = 2.0 },
-    Waves = { Style = 12, Brightness = 1.1, Contrast = 1.05, Bloom = 0.4, BloomSpread = 3.0, Speed = 1.0, Scale = 2.6 },
-    Solid = { Style = 13, Brightness = 1.05, Contrast = 1.0, Bloom = 0.3, BloomSpread = 2.5, Speed = 0.6, Scale = 2.0 },
+    Chams = { Style = 0 },
 }
 
-local CHAMS_DESIGN_NAMES = {"Neon", "Matrix", "Frost", "Lava", "Cyber", "Aurora", "Plasma", "Galaxy", "Pulse", "Ripple", "Stripes", "Gradient", "Waves", "Solid"}
+local CHAMS_DESIGN_NAMES = {"Chams"}
 
 local function chamsFromDesign(name, into)
-    local d = CHAMS_DESIGNS[name] or CHAMS_DESIGNS.Neon
     into = into or {}
-    into.Design = CHAMS_DESIGNS[name] and name or "Neon"
-    into.Brightness = d.Brightness
-    into.Contrast = d.Contrast
-    into.Bloom = d.Bloom
-    into.BloomSpread = d.BloomSpread
-    into.Speed = d.Speed
-    into.Scale = d.Scale
+    into.Design = "Chams"
     return into
 end
 
@@ -90,13 +63,13 @@ local function entitySettings(p)
         BoxGlow = false,
         BoxFill = false, BoxFillColor1 = p.fill1, BoxFillColor2 = p.fill2, BoxFillTransparency = 0.7,
         BoxFillRotation = 0, BoxFillSpeed = 2,
-        Chams = false, ChamsKey = p.key, ChamsType = "Adornment",
+        Chams = false, ChamsType = "Adornment",
         AdornmentTransparency = 0.55, AdornmentGlowTransparency = 0.78,
-        ChamsSettings = chamsFromDesign(p.design, {
-            Color1 = p.c1 or rgb(12, 120, 110),
-            Color2 = p.c2 or rgb(48, 220, 245),
-            Color3 = p.c3 or rgb(195, 85, 235),
-            ColorCount = 3
+        ChamsSettings = chamsFromDesign("Chams", {
+            Color1 = p.c1 or rgb(255, 255, 255),
+            Color2 = p.c2 or rgb(40, 40, 40),
+            FillTransparency = 0.35,
+            OutlineTransparency = 0,
         }),
         Names = false, NameType = "Display", NameColor = p.text1, NameColor2 = p.text2, NamePos = "Top",
         Distance = false, DistanceColor = p.text1, DistanceColor2 = p.text2, DistancePos = "Right",
@@ -124,24 +97,21 @@ espModule.Settings = {
     HealthFont = "Tahoma Modern",
     TextGradientAnimated = true,
     Enemy = entitySettings({
-        key = 0, design = "Neon",
-        c1 = rgb(255, 80, 80), c2 = rgb(255, 40, 40), c3 = rgb(200, 0, 0),
+        c1 = rgb(255, 80, 80), c2 = rgb(110, 20, 40),
         main = rgb(255, 80, 80), fill1 = rgb(255, 80, 80), fill2 = rgb(255, 40, 40), skel2 = rgb(200, 200, 200),
         text1 = rgb(255, 255, 255), text2 = rgb(200, 200, 200),
         health = {rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40)},
         armor = {rgb(60, 160, 255), rgb(40, 110, 230), rgb(20, 60, 170)},
     }),
     Teammate = entitySettings({
-        key = 1, design = "Frost",
-        c1 = rgb(0, 180, 255), c2 = rgb(0, 100, 200), c3 = rgb(0, 50, 100),
+        c1 = rgb(0, 180, 255), c2 = rgb(0, 60, 110),
         main = rgb(0, 180, 255), fill1 = rgb(0, 180, 255), fill2 = rgb(0, 100, 200), skel2 = rgb(100, 150, 200),
         text1 = rgb(180, 230, 255), text2 = rgb(100, 150, 200),
         health = {rgb(0, 200, 255), rgb(100, 200, 255), rgb(30, 80, 140)},
         armor = {rgb(200, 140, 255), rgb(160, 100, 230), rgb(100, 60, 170)},
     }),
     AI = entitySettings({
-        key = 2, design = "Lava",
-        c1 = rgb(255, 200, 50), c2 = rgb(255, 150, 0), c3 = rgb(255, 100, 0),
+        c1 = rgb(255, 200, 50), c2 = rgb(120, 80, 0),
         main = rgb(255, 200, 50), fill1 = rgb(255, 200, 50), fill2 = rgb(255, 150, 0), skel2 = rgb(200, 150, 50),
         text1 = rgb(255, 255, 255), text2 = rgb(200, 200, 200),
         health = {rgb(0, 255, 100), rgb(255, 255, 0), rgb(255, 40, 40)},
@@ -165,7 +135,6 @@ espModule.ChamsDesigns = CHAMS_DESIGNS
 espModule.ChamsDesignNames = CHAMS_DESIGN_NAMES
 espModule.ChamsPresetNames = CHAMS_DESIGN_NAMES
 espModule.ChamsPresets = CHAMS_DESIGNS
-espModule.KeyColors = KEY_COLORS
 
 local registryListeners = {}
 local fontListeners = {}
@@ -205,51 +174,7 @@ end
 function espModule.GetChamsDesignNames() return CHAMS_DESIGN_NAMES end
 function espModule.GetChamsPresetNames() return CHAMS_DESIGN_NAMES end
 
-function espModule:AddDesign(name, d)
-    if type(name) ~= "string" or name == "" or type(d) ~= "table" then return false end
-    local style = clamp(floor((tonumber(d.Style) or 0) + 0.5), 0, 13)
-    if not CHAMS_DESIGNS[name] then
-        CHAMS_DESIGN_NAMES[#CHAMS_DESIGN_NAMES + 1] = name
-    end
-    CHAMS_DESIGNS[name] = {
-        Style = style,
-        Brightness = tonumber(d.Brightness) or 1.1,
-        Contrast = tonumber(d.Contrast) or 1.0,
-        Bloom = tonumber(d.Bloom) or 0.4,
-        BloomSpread = tonumber(d.BloomSpread) or 3.0,
-        Speed = tonumber(d.Speed) or 1.0,
-        Scale = tonumber(d.Scale) or 3.0,
-    }
-    return true
-end
-
-function espModule:LoadDesigns(source)
-    if type(source) ~= "string" or source == "" then return false, "empty source" end
-    local code = source
-    if source:match("^https?://") then
-        local ok, res = pcall(function() return game:HttpGet(source) end)
-        if not ok or type(res) ~= "string" then return false, "download failed" end
-        code = res
-    end
-    local fn, err = loadstring(code)
-    if not fn then return false, tostring(err) end
-    local ok, res = pcall(fn)
-    if not ok then return false, tostring(res) end
-    if type(res) ~= "table" then return false, "script must return a table" end
-
-    local count = 0
-    for key, d in pairs(res) do
-        local name = key
-        if type(key) == "number" and type(d) == "table" then name = d.Name end
-        if type(name) == "string" and self:AddDesign(name, d) then count += 1 end
-    end
-    if count == 0 then return false, "no designs found" end
-    fireRegistry()
-    return true, count
-end
-
 function espModule:SetChamsDesign(name, target)
-    if not CHAMS_DESIGNS[name] then return false end
     local s = self.Settings
     local groups = {s.Enemy, s.Teammate, s.AI}
     if type(target) == "string" then
@@ -661,334 +586,6 @@ function espModule.Layout(cfg, x, y, w, h, o)
 
     return LAY
 end
-
-local SHADER_VERTEX = [[
-struct VSOut {
-	float4 pos : SV_POSITION;
-	float2 uv  : TEXCOORD0;
-};
-
-VSOut main(uint id : SV_VertexID) {
-	VSOut o;
-	o.uv  = float2((id << 1) & 2, id & 2);
-	o.pos = float4(o.uv * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
-	return o;
-}
-]]
-
-local SHADER_PIXEL = [[
-Texture2D    Scene  : register(t0);
-SamplerState Linear : register(s0);
-
-cbuffer Params : register(b0) {
-	float  time;
-	float2 resolution;
-	float2 mouse;
-};
-
-cbuffer User : register(b1) {
-	float3 g0_color1;
-	float3 g0_color2;
-	float3 g0_color3;
-	float  g0_colorCount;
-	float  g0_brightness;
-	float  g0_contrast;
-	float  g0_glowIntensity;
-	float  g0_glowSpread;
-	float  g0_speed;
-	float  g0_scale;
-	float  g0_style;
-	float  g0_enabled;
-
-	float3 g1_color1;
-	float3 g1_color2;
-	float3 g1_color3;
-	float  g1_colorCount;
-	float  g1_brightness;
-	float  g1_contrast;
-	float  g1_glowIntensity;
-	float  g1_glowSpread;
-	float  g1_speed;
-	float  g1_scale;
-	float  g1_style;
-	float  g1_enabled;
-
-	float3 g2_color1;
-	float3 g2_color2;
-	float3 g2_color3;
-	float  g2_colorCount;
-	float  g2_brightness;
-	float  g2_contrast;
-	float  g2_glowIntensity;
-	float  g2_glowSpread;
-	float  g2_speed;
-	float  g2_scale;
-	float  g2_style;
-	float  g2_enabled;
-
-	float  ui_x;
-	float  ui_y;
-	float  ui_w;
-	float  ui_h;
-	float  ui_on;
-};
-
-struct Grp {
-	float3 c1;
-	float3 c2;
-	float3 c3;
-	float cc;
-	float br;
-	float ct;
-	float gi;
-	float gs;
-	float sp;
-	float sc;
-	float st;
-	float en;
-};
-
-Grp getGrp(int i) {
-	Grp g;
-	if (i == 0) {
-		g.c1 = g0_color1; g.c2 = g0_color2; g.c3 = g0_color3; g.cc = g0_colorCount;
-		g.br = g0_brightness; g.ct = g0_contrast; g.gi = g0_glowIntensity; g.gs = g0_glowSpread;
-		g.sp = g0_speed; g.sc = g0_scale; g.st = g0_style; g.en = g0_enabled;
-	} else if (i == 1) {
-		g.c1 = g1_color1; g.c2 = g1_color2; g.c3 = g1_color3; g.cc = g1_colorCount;
-		g.br = g1_brightness; g.ct = g1_contrast; g.gi = g1_glowIntensity; g.gs = g1_glowSpread;
-		g.sp = g1_speed; g.sc = g1_scale; g.st = g1_style; g.en = g1_enabled;
-	} else {
-		g.c1 = g2_color1; g.c2 = g2_color2; g.c3 = g2_color3; g.cc = g2_colorCount;
-		g.br = g2_brightness; g.ct = g2_contrast; g.gi = g2_glowIntensity; g.gs = g2_glowSpread;
-		g.sp = g2_speed; g.sc = g2_scale; g.st = g2_style; g.en = g2_enabled;
-	}
-	return g;
-}
-
-float hash21(float2 p) {
-	p = frac(p * float2(127.1, 311.7));
-	p += dot(p, p + 34.23);
-	return frac(p.x * p.y);
-}
-
-float noise2D(float2 p) {
-	float2 i = floor(p);
-	float2 f = frac(p);
-	f = f * f * (3.0 - 2.0 * f);
-	float a = hash21(i);
-	float b = hash21(i + float2(1.0, 0.0));
-	float c = hash21(i + float2(0.0, 1.0));
-	float d = hash21(i + float2(1.0, 1.0));
-	return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
-}
-
-float3 palette(float x, Grp g) {
-	x = saturate(x);
-	if (g.cc < 1.5) {
-		return g.c1 * lerp(0.15, 1.0, x);
-	}
-	if (g.cc < 2.5) {
-		return lerp(g.c1, g.c2, x);
-	}
-	float3 a = lerp(g.c1, g.c2, saturate(x * 2.0));
-	return lerp(a, g.c3, saturate((x - 0.5) * 2.0));
-}
-
-float3 glowCol(Grp g) {
-	if (g.cc > 2.5) return g.c3;
-	if (g.cc > 1.5) return g.c2;
-	return g.c1;
-}
-
-float keyAmount(float3 c, int k) {
-	float3 key;
-	if (k == 0) key = float3(1.0, 0.0, 1.0);
-	else if (k == 1) key = float3(0.0, 1.0, 1.0);
-	else key = float3(0.0, 0.0, 1.0);
-	float3 d = abs(c - key);
-	float err = max(d.x, max(d.y, d.z));
-	return 1.0 - smoothstep(0.04, 0.12, err);
-}
-
-float3 cleanKey(float3 c, int k, float remove) {
-	if (k == 2) {
-		float e2 = max(c.b - max(c.r, c.g), 0.0);
-		c.b -= e2 * remove;
-		return c;
-	}
-	if (k == 0) {
-		float e0 = max(min(c.r, c.b) - c.g, 0.0);
-		c.r -= e0 * remove;
-		c.b -= e0 * remove;
-		return c;
-	}
-	float e1 = max(min(c.g, c.b) - c.r, 0.0);
-	c.g -= e1 * remove;
-	c.b -= e1 * remove;
-	return c;
-}
-
-float2 patNeon(float2 p, float t) {
-	float w = sin(p.x * 1.3 + p.y * 0.9 + t) * 0.5 + sin(p.y * 2.1 - p.x * 0.7 - t * 1.3) * 0.5;
-	float v = 0.5 + 0.5 * sin((p.x * 0.8 + p.y * 1.2) * 2.0 + w * 1.6 - t * 0.8);
-	return float2(smoothstep(0.0, 1.0, v), smoothstep(0.88, 1.0, v) * 0.3);
-}
-
-float2 patMatrix(float2 p, float t) {
-	float2 q = float2(p.x * 2.0, p.y);
-	float h = hash21(float2(floor(q.x), 7.0));
-	float y = frac(q.y * 0.35 - t * (0.18 + h * 0.3) + h * 9.0);
-	float fx = frac(q.x);
-	float mask = smoothstep(0.0, 0.15, fx) * smoothstep(1.0, 0.85, fx);
-	float v = saturate(pow(y, 2.2) * lerp(0.5, 1.0, mask) + 0.08);
-	return float2(v, smoothstep(0.9, 1.0, y) * mask * 0.35);
-}
-
-float2 patFrost(float2 p, float t) {
-	float a = noise2D(p * 0.9 + float2(t * 0.15, -t * 0.1));
-	float b = noise2D(p * 2.1 - float2(t * 0.2, t * 0.12) + a * 1.5);
-	float v = smoothstep(0.15, 0.85, a * 0.6 + b * 0.4);
-	return float2(v, smoothstep(0.82, 0.98, b) * 0.25);
-}
-
-float2 patLava(float2 p, float t) {
-	float n = noise2D(float2(p.x * 1.1, p.y * 1.4 - t * 0.9));
-	float n2 = noise2D(p * 2.0 + float2(0.0, -t * 1.3) + n);
-	float v = saturate(n * 0.65 + n2 * 0.45 + sin(p.y * 1.4 - t * 1.2) * 0.12 + 0.05);
-	v = smoothstep(0.1, 0.9, v);
-	return float2(v, smoothstep(0.8, 1.0, v) * 0.25);
-}
-
-float2 patCyber(float2 uv, float2 p, float t) {
-	float sweep = smoothstep(0.0, 1.0, 0.5 + 0.5 * sin(p.y * 2.4 - t * 2.0));
-	float lines = 0.5 + 0.5 * sin(uv.y * resolution.y * 0.9);
-	float gx = smoothstep(0.93, 0.98, frac(p.x * 3.0));
-	float gy = smoothstep(0.93, 0.98, frac(p.y * 3.0));
-	float v = saturate(0.25 + sweep * 0.55 + lines * 0.1);
-	return float2(v, max(gx, gy) * 0.2 + smoothstep(0.9, 1.0, sweep) * 0.2);
-}
-
-float2 patAurora(float2 p, float t) {
-	float w = noise2D(p * 0.7 + float2(t * 0.2, -t * 0.1));
-	float c = p.x * 1.2 + p.y * 0.7 + w * 2.0;
-	float k1 = pow(saturate(1.0 - abs(sin(c * 3.14159 + t * 0.4))), 2.0);
-	float k2 = pow(saturate(1.0 - abs(sin(c * 5.5 - t * 0.6))), 3.0);
-	float v = saturate(k1 * 0.7 + k2 * 0.4 + w * 0.25);
-	return float2(v, smoothstep(0.7, 1.0, k1 * k2) * 0.3);
-}
-
-float2 patPlasma(float2 p, float t) {
-	float v = sin(p.x * 1.7 + t) + sin(p.y * 2.1 - t * 1.2) + sin((p.x + p.y) * 1.3 + t * 0.7);
-	v += sin(length(p + float2(sin(t * 0.5), cos(t * 0.4)) * 2.0) * 2.5);
-	return float2(smoothstep(0.0, 1.0, v * 0.125 + 0.5), 0.0);
-}
-
-float2 patGalaxy(float2 p, float t) {
-	float a = noise2D(p * 0.8 + t * 0.05);
-	float b = noise2D(p * 1.7 - t * 0.08 + a);
-	float v = smoothstep(0.1, 0.9, a * 0.55 + b * 0.55);
-	float s = hash21(floor(p * 14.0));
-	float star = step(0.985, s) * (0.6 + 0.4 * sin(t * 3.0 + s * 50.0));
-	return float2(v, star);
-}
-
-float2 patPulse(float2 p, float t) {
-	float v = 0.5 + 0.5 * sin(t * 2.0 + p.y * 0.8);
-	v = lerp(0.2, 1.0, smoothstep(0.0, 1.0, v));
-	return float2(v, smoothstep(0.9, 1.0, v) * 0.2);
-}
-
-float2 patRipple(float2 p, float t) {
-	float d = length(p - float2(2.5, 1.5));
-	float v = 0.5 + 0.5 * sin(d * 3.0 - t * 2.5);
-	return float2(smoothstep(0.0, 1.0, v), smoothstep(0.92, 1.0, v) * 0.25);
-}
-
-float2 patStripes(float2 p, float t) {
-	float f = frac((p.x + p.y) * 0.9 - t * 0.35);
-	float tri = 1.0 - abs(f * 2.0 - 1.0);
-	return float2(smoothstep(0.0, 1.0, tri), smoothstep(0.92, 1.0, tri) * 0.2);
-}
-
-float2 patGradient(float2 p, float t) {
-	float v = 0.5 + 0.5 * sin(p.y * 0.9 + p.x * 0.25 - t * 0.6);
-	return float2(v, 0.0);
-}
-
-float2 patWaves(float2 p, float t) {
-	float y = p.y + sin(p.x * 1.6 + t) * 0.35 + sin(p.x * 3.1 - t * 1.4) * 0.12;
-	float v = 0.5 + 0.5 * sin(y * 3.2 - t * 0.9);
-	return float2(smoothstep(0.0, 1.0, v), smoothstep(0.9, 1.0, v) * 0.25);
-}
-
-float2 patSolid(float2 p, float t) {
-	return float2(0.7 + 0.2 * sin(p.y * 1.5 - t), 0.0);
-}
-
-float3 evalPattern(float2 uv, Grp g) {
-	float t = time * g.sp;
-	float aspect = resolution.x / max(resolution.y, 1.0);
-	float2 p = uv * float2(aspect, 1.0) * g.sc;
-	int st = (int)(g.st + 0.5);
-	float2 r;
-	if (st == 0) r = patNeon(p, t);
-	else if (st == 1) r = patMatrix(p, t);
-	else if (st == 2) r = patFrost(p, t);
-	else if (st == 3) r = patLava(p, t);
-	else if (st == 4) r = patCyber(uv, p, t);
-	else if (st == 5) r = patAurora(p, t);
-	else if (st == 6) r = patPlasma(p, t);
-	else if (st == 7) r = patGalaxy(p, t);
-	else if (st == 8) r = patPulse(p, t);
-	else if (st == 9) r = patRipple(p, t);
-	else if (st == 10) r = patStripes(p, t);
-	else if (st == 11) r = patGradient(p, t);
-	else if (st == 12) r = patWaves(p, t);
-	else r = patSolid(p, t);
-	float3 col = palette(r.x, g) + glowCol(g) * r.y;
-	return pow(max(col, 0.0), g.ct) * g.br;
-}
-
-float4 main(float4 pos : SV_Position, float2 uv : TEXCOORD0) : SV_TARGET {
-	float3 src = Scene.Sample(Linear, uv).rgb;
-	if (ui_on > 0.5) {
-		float px = uv.x * resolution.x;
-		float py = uv.y * resolution.y;
-		if (px >= ui_x && px <= ui_x + ui_w && py >= ui_y && py <= ui_y + ui_h) {
-			return float4(src, 1.0);
-		}
-	}
-	float3 outc = src;
-	float2 texelBase = 1.0 / max(resolution, float2(1.0, 1.0));
-
-	for (int k = 0; k < 3; k++) {
-		Grp g = getGrp(k);
-		if (g.en > 0.5) {
-			float mk = keyAmount(src, k);
-			float bl = 0.0;
-			if (mk < 0.98 && g.gi > 0.001 && g.gs > 0.01) {
-				float2 texel = g.gs * texelBase;
-				[unroll]
-				for (int i = 0; i < 8; i++) {
-					float ang = float(i) * 0.7853982;
-					float2 dir = float2(cos(ang), sin(ang));
-					bl += keyAmount(Scene.SampleLevel(Linear, uv + dir * texel, 0).rgb, k);
-				}
-				bl *= 0.125;
-			}
-			outc = cleanKey(outc, k, saturate(mk));
-			if (mk > 0.001) {
-				outc = lerp(outc, evalPattern(uv, g), mk);
-			}
-			float edge = bl * (1.0 - mk) * smoothstep(0.15, 0.75, bl);
-			outc += glowCol(g) * edge * (g.gi * 1.1);
-		}
-	}
-
-	return float4(outc, 1.0);
-}
-]]
 
 local view = {
     frame = 0, time = 0, dt = 0, fade = 1, angle = 0,
@@ -1639,122 +1236,9 @@ local state = {
     hadEntities = false,
     hadItems = false,
     dead = false,
-    shader = nil,
-    shaderParams = {},
-    shaderRetry = 0,
-    pushAt = 0,
-    useSig = -1,
     teamVal = {},
     teamAt = {},
-    use = { [0] = false, [1] = false, [2] = false },
 }
-
-local PN = {}
-for k = 0, 2 do
-    local p = "g" .. k .. "_"
-    PN[k] = {
-        c1 = p .. "color1", c2 = p .. "color2", c3 = p .. "color3", cc = p .. "colorCount",
-        br = p .. "brightness", ct = p .. "contrast", gi = p .. "glowIntensity", gs = p .. "glowSpread",
-        sp = p .. "speed", sc = p .. "scale", st = p .. "style", en = p .. "enabled",
-    }
-end
-
-local function put(name, v)
-    local cache = state.shaderParams
-    if cache[name] ~= v then
-        cache[name] = v
-        local sh = state.shader
-        if sh then pcall(sh.Set, sh, name, v) end
-    end
-end
-
-local function getMenuBounds()
-    local st = envTable.Stardust
-    if type(st) == "table" and st.win and st.win.root then
-        local root = st.win.root
-        if root.Visible then
-            local pos = root.AbsolutePosition
-            local size = root.AbsoluteSize
-            return pos.X, pos.Y, size.X, size.Y
-        end
-    end
-    return nil
-end
-
-local function pushSettings()
-    if not state.shader then return end
-    local s = espModule.Settings
-    for k = 0, 2 do
-        local g = (k == 0 and s.Enemy) or (k == 1 and s.Teammate) or s.AI
-        local c = g.ChamsSettings
-        local design = CHAMS_DESIGNS[c.Design] or CHAMS_DESIGNS.Neon
-        local n = PN[k]
-        put(n.c1, c.Color1)
-        put(n.c2, c.Color2)
-        put(n.c3, c.Color3)
-        put(n.cc, clamp(floor((c.ColorCount or 3) + 0.5), 1, 3))
-        put(n.br, c.Brightness)
-        put(n.ct, c.Contrast)
-        put(n.gi, c.Bloom)
-        put(n.gs, c.BloomSpread)
-        put(n.sp, c.Speed)
-        put(n.sc, c.Scale)
-        put(n.st, design.Style)
-        put(n.en, state.use[k] and 1 or 0)
-    end
-end
-
-local function pushBounds()
-    if not state.shader then return end
-    local mx, my, mw, mh = getMenuBounds()
-    if mx then
-        put("ui_on", 1)
-        put("ui_x", mx)
-        put("ui_y", my)
-        put("ui_w", mw)
-        put("ui_h", mh)
-    else
-        put("ui_on", 0)
-    end
-end
-
-local function ensureShader()
-    if state.shader then return end
-    if clock() < state.shaderRetry then return end
-    if typeof(Drawing) ~= "table" and typeof(Drawing) ~= "userdata" then
-        state.shaderRetry = clock() + 3
-        return
-    end
-    local ok, shader = pcall(function()
-        return Drawing.new("Shader")
-    end)
-    if not ok or not shader then
-        state.shaderRetry = clock() + 3
-        return
-    end
-    local built = pcall(function()
-        shader.Vertex = SHADER_VERTEX
-        shader.Pixel = SHADER_PIXEL
-        shader:Create()
-    end)
-    if not built then
-        pcall(function() shader:Remove() end)
-        state.shaderRetry = clock() + 3
-        return
-    end
-    state.shader = shader
-    state.shaderParams = {}
-    pushSettings()
-    pushBounds()
-end
-
-local function destroyShader()
-    if state.shader then
-        pcall(function() state.shader:Remove() end)
-        state.shader = nil
-        state.shaderParams = {}
-    end
-end
 
 local function restoreTransparency(rec)
     if rec.origTrans then
@@ -1795,8 +1279,9 @@ local function clearAdornments(rec)
 end
 
 local function offHl(rec)
-    if rec.hl and rec.hlOn then
-        rec.hl.Enabled = false
+    if rec.hlOn then
+        if rec.hl then rec.hl.Enabled = false end
+        if rec.hlHid then rec.hlHid.Enabled = false end
         rec.hlOn = false
     end
 end
@@ -1832,6 +1317,7 @@ local function dropRecord(entity)
     if not rec then return end
     if rec.renderer then rec.renderer:Destroy() end
     if rec.hl then rec.hl:Destroy() end
+    if rec.hlHid then rec.hlHid:Destroy() end
     if rec.fillHl then rec.fillHl:Destroy() end
     if rec.glowHl then rec.glowHl:Destroy() end
     clearAdornments(rec)
@@ -1876,6 +1362,7 @@ local function newRecord(entity)
         d = {},
         box = { x = 0, y = 0, w = 0, h = 0 },
         hl = nil,
+        hlHid = nil,
         fillHl = nil,
     }
 end
@@ -2339,26 +1826,54 @@ local function drawAdornments(rec, cfg, tr)
     rec.adC1, rec.adC2, rec.adFill, rec.adGlow, rec.adFade = c1, c2, adTr, glowOpacity, tr
 end
 
-local function drawShaderHl(rec, cfg)
-    local keyCol = KEY_COLORS[cfg.ChamsKey or 0]
-    local hl = rec.hl
+local function chamsHighlight(owner, field, depth)
+    local hl = owner[field]
     if not hl then
         hl = newInstance("Highlight")
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.FillTransparency = 0
-        hl.OutlineTransparency = 1
+        hl.DepthMode = depth
+        hl.Enabled = false
         hl.Parent = state.gui
-        rec.hl = hl
-        rec.hlKey = nil
+        owner[field] = hl
     end
-    if rec.hlKey ~= keyCol then
-        rec.hlKey = keyCol
-        hl.FillColor = keyCol
-        hl.OutlineColor = keyCol
+    return hl
+end
+
+local function drawChamsHl(rec, cfg, tr)
+    local cs = cfg.ChamsSettings
+    local vis, hid = cs.Color1, cs.Color2
+    local ft = 1 - ((1 - (cs.FillTransparency or 0.35)) * (1 - tr))
+    local ot = 1 - ((1 - (cs.OutlineTransparency or 0)) * (1 - tr))
+    local character = rec.character
+
+    local hv = chamsHighlight(rec, "hl", Enum.HighlightDepthMode.Occluded)
+    local hh = chamsHighlight(rec, "hlHid", Enum.HighlightDepthMode.AlwaysOnTop)
+
+    if hv.Adornee ~= character then hv.Adornee = character end
+    if hh.Adornee ~= character then hh.Adornee = character end
+
+    if rec.chVis ~= vis then
+        rec.chVis = vis
+        hv.FillColor = vis
+        hv.OutlineColor = vis
     end
-    if hl.Adornee ~= rec.character then hl.Adornee = rec.character end
+    if rec.chHid ~= hid then
+        rec.chHid = hid
+        hh.FillColor = hid
+        hh.OutlineColor = hid
+    end
+    if rec.chFt ~= ft then
+        rec.chFt = ft
+        hv.FillTransparency = ft
+        hh.FillTransparency = ft
+    end
+    if rec.chOt ~= ot then
+        rec.chOt = ot
+        hv.OutlineTransparency = ot
+        hh.OutlineTransparency = ot
+    end
     if not rec.hlOn then
-        hl.Enabled = true
+        hh.Enabled = true
+        hv.Enabled = true
         rec.hlOn = true
     end
 end
@@ -2458,14 +1973,14 @@ local function render(rec, cfg, dist)
         rec.mStr = meters .. "st"
     end
     local d = rec.d
-    local chamsOn = cfg.Chams and state.shader ~= nil
     local chamsType = cfg.ChamsType or "Shader"
+    local chamsOn = cfg.Chams and chamsType == "Shader"
     local gradAnimated = settings.TextGradientAnimated
     local textSize = cfg.TextSize
 
     if cfg.BoxFill and cfg.BoxEnabled then
         if cfg.BoxType == "3D" then
-            if chamsOn and chamsType == "Shader" then
+            if chamsOn then
                 offFill(rec)
             else
                 drawFillHl(rec, cfg, tr)
@@ -2486,12 +2001,9 @@ local function render(rec, cfg, dist)
         if chamsType == "Adornment" then
             offHl(rec)
             drawAdornments(rec, cfg, tr)
-        elseif chamsType == "Shader" and state.shader then
-            clearAdornments(rec)
-            drawShaderHl(rec, cfg)
         else
             clearAdornments(rec)
-            offHl(rec)
+            drawChamsHl(rec, cfg, tr)
         end
     else
         clearAdornments(rec)
@@ -3004,6 +2516,7 @@ local function dropItemMeta(item)
     local meta = state.itemMeta[item]
     if not meta then return end
     if meta.hl then meta.hl:Destroy() end
+    if meta.hlHid then meta.hlHid:Destroy() end
     state.itemMeta[item] = nil
 end
 
@@ -3017,27 +2530,37 @@ function espModule:RemoveItem(name)
     fireRegistry()
 end
 
-local function setChamHighlight(meta, key, adornee)
-    local hl = meta[key]
-    if not hl then
-        hl = newInstance("Highlight")
-        hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-        hl.FillColor = KEY_COLORS[2]
-        hl.FillTransparency = 0
-        hl.OutlineColor = KEY_COLORS[2]
-        hl.OutlineTransparency = 1
-        hl.Parent = state.gui
-        meta[key] = hl
+local function setItemChams(meta, adornee, color, fillTr)
+    local hv = chamsHighlight(meta, "hl", Enum.HighlightDepthMode.Occluded)
+    local hh = chamsHighlight(meta, "hlHid", Enum.HighlightDepthMode.AlwaysOnTop)
+    if hv.Adornee ~= adornee then hv.Adornee = adornee end
+    if hh.Adornee ~= adornee then hh.Adornee = adornee end
+    if meta.chColor ~= color then
+        meta.chColor = color
+        local hidden = color:Lerp(BLACK, 0.55)
+        hv.FillColor = color
+        hv.OutlineColor = color
+        hh.FillColor = hidden
+        hh.OutlineColor = hidden
     end
-    if hl.Adornee ~= adornee then
-        hl.Adornee = adornee
+    if meta.chFt ~= fillTr then
+        meta.chFt = fillTr
+        hv.FillTransparency = fillTr
+        hh.FillTransparency = fillTr
     end
-    if not hl.Enabled then hl.Enabled = true end
+    if not meta.chOn then
+        hh.Enabled = true
+        hv.Enabled = true
+        meta.chOn = true
+    end
 end
 
-local function clearHighlight(meta, key)
-    local hl = meta[key]
-    if hl and hl.Enabled then hl.Enabled = false end
+local function clearItemChams(meta)
+    if meta.chOn then
+        if meta.hl then meta.hl.Enabled = false end
+        if meta.hlHid then meta.hlHid.Enabled = false end
+        meta.chOn = false
+    end
 end
 
 local function drawItem(item, name, entry, itemCfg, cfg, limit)
@@ -3064,7 +2587,7 @@ local function drawItem(item, name, entry, itemCfg, cfg, limit)
 
     local pos = meta.pos
     if not pos then
-        clearHighlight(meta, "hl")
+        clearItemChams(meta)
         return
     end
 
@@ -3073,7 +2596,7 @@ local function drawItem(item, name, entry, itemCfg, cfg, limit)
     local sx, sy
     if dist <= limit then sx, sy = project(pos.X, pos.Y, pos.Z) end
     if not sx then
-        clearHighlight(meta, "hl")
+        clearItemChams(meta)
         return
     end
 
@@ -3124,10 +2647,10 @@ local function drawItem(item, name, entry, itemCfg, cfg, limit)
         end
     end
 
-    if cfg.Chams and state.shader then
-        setChamHighlight(meta, "hl", item)
+    if cfg.Chams then
+        setItemChams(meta, item, color, cfg.ChamsFillTransparency or 0.3)
     else
-        clearHighlight(meta, "hl")
+        clearItemChams(meta)
     end
 end
 
@@ -3177,26 +2700,6 @@ local function step()
     if not anyItem and state.hadItems then
         state.hadItems = false
         clearItems()
-    end
-
-    local use = state.use
-    use[0] = settings.Enemy.Enabled and settings.Enemy.Chams and settings.Enemy.ChamsType == "Shader"
-    use[1] = settings.Teammate.Enabled and settings.Teammate.Chams and settings.Teammate.ChamsType == "Shader"
-    use[2] = (settings.AI.Enabled and settings.AI.Chams and settings.AI.ChamsType == "Shader") or (settings.Items.Enabled and settings.Items.Chams)
-    local sig = (use[0] and 1 or 0) + (use[1] and 2 or 0) + (use[2] and 4 or 0)
-    if sig ~= 0 then
-        ensureShader()
-        if state.shader then
-            if sig ~= state.useSig or now - state.pushAt > 0.1 then
-                state.useSig = sig
-                state.pushAt = now
-                pushSettings()
-            end
-            pushBounds()
-        end
-    elseif state.shader then
-        destroyShader()
-        state.useSig = -1
     end
 
     if not anyEntity and not anyItem then return end
@@ -3320,9 +2823,7 @@ function espModule:Stop()
     tclear(state.teamAt)
     state.vms, state.vmAt = {}, -1
     state.hadEntities, state.hadItems, state.dead = false, false, false
-    state.useSig = -1
     view.fade = 1
-    destroyShader()
     if state.gui then
         state.gui:Destroy()
         state.gui = nil
